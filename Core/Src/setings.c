@@ -2068,10 +2068,25 @@ void InitPin() {
       } else {
         timer_clk_mhz = 108000000ULL * 1000ULL; // APB1 таймеры: 108 MHz
       }
-      uint32_t target_freq = PinsConf[i].pwm;
-      if (target_freq == 0 || (uint64_t)target_freq > timer_clk_mhz)
+      /* Частота 0 = пользователь очистил поле: пин без частоты, выход всегда
+       * в неактивном уровне (pulse = 0). Таймер поднимается только для
+       * безопасности обращений к htim[i]; pwm и pwmmax в PinsConf остаются 0. */
+      bool no_freq = (PinsConf[i].pwm == 0);
+      uint32_t target_freq = (uint32_t)PinsConf[i].pwm;
+      if (no_freq) {
         target_freq = 10000000;
-      PinsConf[i].pwm = target_freq;
+        for (uint8_t jj = 0; jj < NUMPIN; jj++) {
+          if (jj != i && PinsConf[jj].topin == 5 &&
+              PinsInfo[jj].tim == PinsInfo[i].tim && PinsConf[jj].pwm != 0 &&
+              (uint64_t)PinsConf[jj].pwm <= timer_clk_mhz) {
+            target_freq = (uint32_t)PinsConf[jj].pwm;
+            break;
+          }
+        }
+      } else if ((uint64_t)target_freq > timer_clk_mhz) {
+        target_freq = 10000000;
+        PinsConf[i].pwm = (int)target_freq;
+      }
 
       // Защита от переполнения: используем uint64 в знаменателе
       uint32_t prescaler = 0;
@@ -2082,7 +2097,7 @@ void InitPin() {
                              ((uint64_t)target_freq * (prescaler + 1))) -
                             1);
       }
-      PinsConf[i].pwmmax = period;
+      PinsConf[i].pwmmax = no_freq ? 0 : (int)period;
 
       htim[i].Instance = PinsInfo[i].tim;
       htim[i].Init.Prescaler = prescaler;
@@ -2126,6 +2141,8 @@ void InitPin() {
           if (PinsConf[i].pwm_flags & PWMF_SWITCH) PinsConf[i].onoff = 1;
         }
       }
+      if (no_freq)
+        pulse = 0; /* пин без частоты: выход всегда в неактивном уровне */
       sConfigOC.Pulse = pulse;
       /* CH Polarity из сохранённого бита: Inverted = активный уровень LOW.
        * ConfigChannel выполняется до включения GPIO AF и Start, поэтому

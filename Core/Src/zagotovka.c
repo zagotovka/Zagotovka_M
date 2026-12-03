@@ -1038,7 +1038,8 @@ static void cascade_delete_pin_id(int deleted_id) {
   if (deleted_idx >= 0 && deleted_idx < NUMPIN) {
     if (PinsConf[deleted_idx].topin == 5) { /* PWM */
       PinsConf[deleted_idx].dvalue = 0;
-      __HAL_TIM_SET_COMPARE(&htim[deleted_idx], PinsInfo[deleted_idx].tim_channel, 0);
+      if (htim[deleted_idx].Instance != NULL)
+        __HAL_TIM_SET_COMPARE(&htim[deleted_idx], PinsInfo[deleted_idx].tim_channel, 0);
     } else if (PinsConf[deleted_idx].topin == 2) { /* DEVICE (GPIO-выход) */
       HAL_GPIO_WritePin(PinsInfo[deleted_idx].gpio_name,
                         PinsInfo[deleted_idx].hal_pin, GPIO_PIN_RESET);
@@ -1056,6 +1057,11 @@ static void cascade_delete_pin_id(int deleted_id) {
     PinsConf[deleted_idx].onoff = 0;
     PinsConf[deleted_idx].dvalue = 0;
     PinsConf[deleted_idx].pwm_flags = 0;
+    PinsConf[deleted_idx].encoderb = 255;
+    PinsConf[deleted_idx].encbpin[0] = '\0';
+    PinsConf[deleted_idx].on = 0;
+    PinsConf[deleted_idx].pwm = 0;
+    PinsConf[deleted_idx].pwmmax = 0;
     changed_pins = true;
   }
 
@@ -1067,10 +1073,16 @@ static void cascade_delete_pin_id(int deleted_id) {
     }
   }
 
-  // 3. Encoder zbee_bind — сбросить zbee_bind_id
+  // 3. Encoder — сбросить zbee_bind_id и ссылки на удалённый Encoder B
   for (int i = 0; i < NUMPIN; i++) {
     if (PinsConf[i].zbee_bind_id == (uint16_t)deleted_id) {
       PinsConf[i].zbee_bind_id = 0;
+      changed_pins = true;
+    }
+    if (deleted_id >= 1 && deleted_id <= NUMPIN &&
+        PinsConf[i].encoderb == (uint8_t)deleted_id) {
+      PinsConf[i].encoderb = 255;
+      PinsConf[i].encbpin[0] = '\0';
       changed_pins = true;
     }
   }
@@ -2568,6 +2580,16 @@ void gen_encoder_json(const struct dbPinsInfo *pins_info,
  * pwm_json - миллигерцы, dvalue_json - проценты 0..100. */
 /* j - ИНДЕКС пина в PinsConf[] (с нуля), не логический ID */
 static void pwm_apply_freq_duty(uint8_t j, long pwm_json, long dvalue_json) {
+  if (pwm_json == 0) {
+    /* Частота очищена пользователем: пин без частоты, выход в неактивном
+     * уровне. Частоту таймера не трогаем: ей могут пользоваться соседние пины. */
+    PinsConf[j].pwm = 0;
+    PinsConf[j].pwmmax = 0;
+    PinsConf[j].dvalue = 0;
+    if (htim[j].Instance != NULL)
+      __HAL_TIM_SET_COMPARE(&htim[j], PinsInfo[j].tim_channel, 0);
+    return;
+  }
   uint64_t timer_clk_mhz;
   if (PinsInfo[j].tim == TIM1 || PinsInfo[j].tim == TIM8 ||
       PinsInfo[j].tim == TIM9 || PinsInfo[j].tim == TIM10 ||
@@ -2621,7 +2643,7 @@ static void parse_pwm_row_edit(struct mg_str body, int id) {
   if (!locked) {
     /* У PID свой dvalue (он перезаписывает его каждый цикл): берём текущий */
     long dv = pid ? (long)PinsConf[id].dvalue : dvalue_json;
-    if (dv >= 0 && pwm_json >= 0)
+    if (dv >= 0 && pwm_json >= 0 && !(pid && pwm_json == 0))
       pwm_apply_freq_duty((uint8_t)id, pwm_json, dv);
 
     if (has_pol) {
@@ -2728,7 +2750,8 @@ void parse_encoder_json(const char *json, struct dbPinsConf *PinsConf,
         for (int k = 0; k < NUMPINLINKS; k++) {
           if (PinsLinks[k].idin == id && PinsLinks[k].idout == j + 1) {
             if (is_pin_in_autotune(j)) break;
-            if (dvalue_json >= 0 && pwm_json >= 0)
+            if (dvalue_json >= 0 && pwm_json >= 0 &&
+                !(pwm_owned_by_pid((uint8_t)j) && pwm_json == 0))
               pwm_apply_freq_duty((uint8_t)j, pwm_json, dvalue_json);
             /* CH Polarity: применяется независимо от pwm/dvalue */
             if (has_pol) {
@@ -2781,7 +2804,8 @@ void parse_encoder_json(const char *json, struct dbPinsConf *PinsConf,
 
     PinsConf[pin_idx].encoderb = (uint8_t)mg_json_get_long(body, "$.encoderb", PinsConf[pin_idx].encoderb);
 
-    char *encdrbpin = mg_json_get_str(body, "$.encdrbpin");
+    /* Пустая строка тоже значима: Reset pin очищает Encoder B. */
+    char *encdrbpin = json_get_str_allow_empty(body, "$.encdrbpin");
     if (encdrbpin) {
       strncpy(PinsConf[pin_idx].encbpin, encdrbpin, sizeof(PinsConf[pin_idx].encbpin) - 1);
       PinsConf[pin_idx].encbpin[sizeof(PinsConf[pin_idx].encbpin) - 1] = '\0';
@@ -2793,8 +2817,10 @@ void parse_encoder_json(const char *json, struct dbPinsConf *PinsConf,
       struct mg_str pa = mg_str_n(json + pa_ofs, strlen(json) - (size_t)pa_ofs);
       size_t pos = 0;
       struct mg_str key, val;
+      bool pa_any = false;
       while ((pos = mg_json_next(pa, pos, &key, &val)) > 0) {
         if (key.len > 0 && val.len > 0) {
+          pa_any = true;
           // mg_json_next возвращает ключ с кавычками — убираем их
           const char *kbuf = key.buf;
           size_t klen_raw = key.len;
@@ -2848,6 +2874,16 @@ void parse_encoder_json(const char *json, struct dbPinsConf *PinsConf,
               g_pintopin_overflow = true;
               printf("No free space in PinsLinks!\r\n");
             }
+          }
+        }
+      }
+      if (!pa_any) {
+        /* Пустой pinact означает, что связь снята (Reset pin в окне
+         * Connection): удаляем все PinsLinks этого энкодера вместе с
+         * условием. Иначе старая связь оставалась бы на устройстве. */
+        for (int i = 0; i < NUMPINLINKS; i++) {
+          if (PinsLinks[i].idin == (short)id) {
+            memset(&PinsLinks[i], 0, sizeof(PinsLinks[i]));
           }
         }
       }
@@ -7925,6 +7961,24 @@ void handle_zigbee_learn_label(struct mg_connection *c, struct mg_http_message *
         int is_passthrough = 0;
         if (trigger_payloads[0][0]) {
             is_passthrough = !is_raw_payload(trigger_payloads[0]);
+        }
+
+        /* Пульт с отдельными кнопками on/off: пользователь дал разным payload
+         * разные имена. Это разные физические кнопки, а не нажатие/отпускание
+         * одной, поэтому каждая получает свой слот в режиме PASSTHROUGH. */
+        if (!is_passthrough && !has_switch) {
+            int nbtn = 0, names_differ = 0, first_btn = -1;
+            for (int k = 0; k < trigger_count; k++) {
+                if (!trigger_is_btn[k]) continue;
+                nbtn++;
+                if (first_btn < 0) { first_btn = k; continue; }
+                if (trigger_names[k][0] && trigger_names[first_btn][0] &&
+                    strcmp(trigger_names[k], trigger_names[first_btn]) != 0 &&
+                    strcmp(trigger_payloads[k], trigger_payloads[first_btn]) != 0) {
+                    names_differ = 1;
+                }
+            }
+            if (nbtn >= 2 && names_differ) is_passthrough = 1;
         }
 
         if (is_passthrough) {

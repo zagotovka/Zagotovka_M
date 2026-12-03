@@ -60,7 +60,7 @@ function ModalEncoder({
   // dvalue хранится как ПРОЦЕНТ 0-100. C-код сам масштабирует в шаги таймера.
   const pwmmax = selectedEncoder.pwmmax || 100;
   const [dvalue, setDvalue] = useState(selectedEncoder.dvalue || 0);
-  const [pwmFreq, setPwmFreq] = useState(selectedEncoder.pwm || 10000000);
+  const [pwmFreq, setPwmFreq] = useState(selectedEncoder.pwm ? selectedEncoder.pwm : '');
   // Строка PWM без энкодера (kind:"pwm"): настройки пишутся в сам PWM-пин
   const isPwmRow = selectedEncoder.kind === 'pwm';
   const isPid = selectedEncoder.owner === 'pid';
@@ -138,9 +138,9 @@ function ModalEncoder({
         topin: isPwmRow ? 5 : 8,
         id: selectedEncoder.id,
         pins: selectedEncoder.pins,
-        pwm: parseInt(pwmFreq), // Отправляем миллигерцы (10000000)
+        pwm: parseInt(pwmFreq) || 0, // миллигерцы; пустое поле = 0 (пин без частоты)
         pwmmax: selectedEncoder.pwmmax,
-        dvalue: parseInt(dvalue),  // 0-100%, C-код масштабирует в шаги
+        dvalue: parseInt(dvalue) || 0,  // 0-100%, C-код масштабирует в шаги
         info: encoderInfo,
         onoff: onoff ? 1 : 0,
         pol: pol
@@ -221,6 +221,20 @@ function ModalEncoder({
     setOnOff(newValue);
   };
 
+  const handleResetPin = () => {
+    setEncoderInfo('');
+    setEncoderB({ pin: '', id: '' });
+    setSelectedConnection(['', '']);
+    setLinkExpr('');
+    setZbeeBind(0);
+    setPwmFreq('');
+    if (!isPid) {
+      setDvalue('');
+      setOnOff(false);
+    }
+    if (!isLocked) setPol(0);
+  };
+
   const handleEncoderBChange = (e) => {
     const selectedOption = encoderBOptions.find(
       (option) => option.pins === e.target.value
@@ -254,6 +268,7 @@ function ModalEncoder({
     : zbDimmers;
 
   const getFreqStatus = (mhz) => {
+    if (mhz === '' || mhz === null || mhz === undefined) return { cls: '', msg: '' };
     const hz = mhz / 1000;
     if (hz <= 40000) return { cls: 'text-green-600', msg: 'Optimal range' };
     if (hz <= 200000) return { cls: 'text-yellow-600', msg: 'Precision might drop' };
@@ -361,7 +376,14 @@ function ModalEncoder({
                 </tbody>
               </table>
             </div>
-            <div class="modal-footer flex justify-end mt-4">
+            <div class="modal-footer flex justify-between items-center mt-4">
+              <button
+                type="button"
+                onclick=${handleResetPin}
+                class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded"
+              >
+                Reset pin
+              </button>
               <button
                 type="submit"
                 class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded"
@@ -422,7 +444,7 @@ function ModalEncoder({
                       />
                       ${isPid ? html`<div class="text-xs text-amber-700">PID: значение задаёт регулятор (read-only)</div>` : ''}
                       <div class="text-xs text-gray-500">
-                        ${dvalue}% = ${percentToSteps(parseInt(dvalue) || 0)} / ${pwmmax} steps
+                        ${dvalue === '' ? 0 : dvalue}% = ${percentToSteps(parseInt(dvalue) || 0)} / ${pwmmax} steps
                       </div>
                     </td>
                   </tr>
@@ -490,7 +512,14 @@ function ModalEncoder({
                 </tbody>
               </table>
             </div>
-            <div class="modal-footer flex justify-end mt-4">
+            <div class="modal-footer flex justify-between items-center mt-4">
+              <button
+                type="button"
+                onclick=${handleResetPin}
+                class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded"
+              >
+                Reset pin
+              </button>
               <button
                 type="submit"
                 class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded"
