@@ -148,6 +148,26 @@ Zigbee2MQTT, MQTT-брокер и Home Assistant могут работать в�
 
 ### Сборка и подключение. <a href="https://youtu.be/0MEFwOGv__A"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/b01398d510e53b7798d8fa7cf06d6fbc/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
+Примеры подключения к плате Zagotovka-CN12 (нажмите на картинку, чтобы увеличить):
+
+<!-- Чтобы добавить новую схему: скопируйте один блок <td> ниже, поменяйте имя файла и подпись. -->
+<table>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <a href="icons/ES_Switch.png" target="_blank"><img src="icons/ES_Switch.png" alt="Схема подключения: Двухклавишный выключатель → Zagotovka-CN12" width="260"></a><br>
+      <sub>Двухклавишный выключатель</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <a href="icons/ES_Button.png" target="_blank"><img src="icons/ES_Button.png" alt="Схема подключения: Кнопка → Zagotovka-CN12" width="260"></a><br>
+      <sub>Кнопка</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <a href="icons/ES_Encoder.png" target="_blank"><img src="icons/ES_Encoder.png" alt="Схема подключения: 2 энкодера → Zagotovka-CN12" width="260"></a><br>
+      <sub>2 энкодера</sub>
+    </td>
+  </tr>
+</table>
+
 ## [Скачать прошивку](https://github.com/zagotovka/Zagotovka_M/releases/latest) и как прошить stm32? <a href="https://youtu.be/C4c-W71eqqY"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/55e08612c6f4ec527f6d10fa24ae89fb/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
 Проект теперь использует двухбанковую (Bank A / Bank B) организацию флеш-памяти. Для первой прошивки скачайте и прошейте образ Bank A; Bank B используется для последующих OTA-обновлений. Актуальные образы обоих банков также доступны в папке [Proshivka](https://github.com/zagotovka/Zagotovka_M/tree/main/Proshivka).
@@ -191,8 +211,17 @@ Zigbee2MQTT, MQTT-брокер и Home Assistant могут работать в�
 ## Видеогид по интерфейсу.
 
 ### Как пользоваться страницей "Выключатели/Switch" <a href="https://youtu.be/C74IQA4-2aI"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/2d1cbc007f3da4553a70387ba9ce4421/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+<a href="icons/ES_Switch.png"><img src="icons/ES_Switch.png" alt="Схема подключения: двухклавишный выключатель → Zagotovka-CN12" width="220"></a><br><sub>Схема подключения: двухклавишный выключатель → Zagotovka-CN12 · нажмите, чтобы увеличить</sub>
+
 ### Как пользоваться страницей "Кнопки/Button" <a href="https://youtu.be/pMmqkwCnVaM"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/b3336efe85e3811c379922c55f8c6e0f/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+<a href="icons/ES_Button.png"><img src="icons/ES_Button.png" alt="Схема подключения: кнопка → Zagotovka-CN12" width="220"></a><br><sub>Схема подключения: кнопка → Zagotovka-CN12 · нажмите, чтобы увеличить</sub>
+
 ### Как пользоваться страницей "Энкодеры/Encoder" (в процессе разработки) <a href="https://youtu.be/mRENaW0x7i8"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/2289862620f6aff184af8c90487910ff/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+<a href="icons/ES_Encoder.png"><img src="icons/ES_Encoder.png" alt="Схема подключения: 2 энкодера → Zagotovka-CN12" width="220"></a><br><sub>Схема подключения: 2 энкодера → Zagotovka-CN12 · нажмите, чтобы увеличить</sub>
+
 ### Как пользоваться страницей "Таймеры/Timer" <a href="https://youtu.be/8pgqBO4cKdg"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/1268e322b1618adb77710be2fff14bf2/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 ### Как пользоваться страницей "OneWire" <a href="https://youtu.be/FTfkruXgUT0"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/11652a191dc348f2218f202b141a8c76/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 ### Как пользоваться страницей "Безопасность/Security" <a href="https://youtu.be/N9od6Ji41jU"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/0043b0287f85fee9c82f10104955ec85/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>

@@ -145,6 +145,26 @@ Each board has two **different** things: **① Gerber** — the files you send t
 
 ### Assembly and connection. <a href="https://youtu.be/0MEFwOGv__A"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/b01398d510e53b7798d8fa7cf06d6fbc/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
+Wiring examples for the Zagotovka-CN12 board (click a picture to enlarge):
+
+<!-- To add a new diagram: copy one <td> block below, change the file name and the caption. -->
+<table>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <a href="icons/ES_Switch.png" target="_blank"><img src="icons/ES_Switch.png" alt="Wiring diagram: 2-gang wall switch → Zagotovka-CN12" width="260"></a><br>
+      <sub>2-gang wall switch</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <a href="icons/ES_Button.png" target="_blank"><img src="icons/ES_Button.png" alt="Wiring diagram: Button → Zagotovka-CN12" width="260"></a><br>
+      <sub>Button</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <a href="icons/ES_Encoder.png" target="_blank"><img src="icons/ES_Encoder.png" alt="Wiring diagram: 2 rotary encoders → Zagotovka-CN12" width="260"></a><br>
+      <sub>2 rotary encoders</sub>
+    </td>
+  </tr>
+</table>
+
 ## [Download firmware](https://github.com/zagotovka/Zagotovka_M/releases/latest) and how to flash STM32? <a href="https://youtu.be/C4c-W71eqqY"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/55e08612c6f4ec527f6d10fa24ae89fb/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
 The project now uses a dual-bank (Bank A / Bank B) flash layout. For a first-time flash, download and program the Bank A image; Bank B is used for subsequent OTA updates. Both current firmware images are also available in the [Proshivka](https://github.com/zagotovka/Zagotovka_M/tree/main/Proshivka) folder.
@@ -188,8 +208,17 @@ If you start the program outside the project folder, it downloads the bootloader
 ## Interface video guide.
 
 ### How to use the "Switches" page <a href="https://youtu.be/C74IQA4-2aI"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/2d1cbc007f3da4553a70387ba9ce4421/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+<a href="icons/ES_Switch.png"><img src="icons/ES_Switch.png" alt="Wiring diagram: 2-gang wall switch → Zagotovka-CN12" width="220"></a><br><sub>Wiring diagram: 2-gang wall switch → Zagotovka-CN12 · click to enlarge</sub>
+
 ### How to use the "Buttons" page <a href="https://youtu.be/pMmqkwCnVaM"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/b3336efe85e3811c379922c55f8c6e0f/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+<a href="icons/ES_Button.png"><img src="icons/ES_Button.png" alt="Wiring diagram: button → Zagotovka-CN12" width="220"></a><br><sub>Wiring diagram: button → Zagotovka-CN12 · click to enlarge</sub>
+
 ### How to use the "Encoders" page (under development) <a href="https://youtu.be/mRENaW0x7i8"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/2289862620f6aff184af8c90487910ff/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+<a href="icons/ES_Encoder.png"><img src="icons/ES_Encoder.png" alt="Wiring diagram: 2 rotary encoders → Zagotovka-CN12" width="220"></a><br><sub>Wiring diagram: 2 rotary encoders → Zagotovka-CN12 · click to enlarge</sub>
+
 ### How to use the "Timers" page <a href="https://youtu.be/8pgqBO4cKdg"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/1268e322b1618adb77710be2fff14bf2/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 ### How to use the "OneWire" page <a href="https://youtu.be/FTfkruXgUT0"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/11652a191dc348f2218f202b141a8c76/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 ### How to use the "Security" page <a href="https://youtu.be/N9od6Ji41jU"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/0043b0287f85fee9c82f10104955ec85/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
