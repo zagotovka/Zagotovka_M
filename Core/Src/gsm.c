@@ -315,6 +315,7 @@ void sanitize_cmd_str(char *s) {
 }
 
 static char s_onoff_rep[96]; /* отчёт по командам-рубильникам ID#КОД* */
+static char s_pwm_rep[96];   /* отчёт по командам яркости PWM ID#P75* */
 
 static void onoff_rep_add(const char *label) {
   size_t cur = strlen(s_onoff_rep);
@@ -324,10 +325,19 @@ static void onoff_rep_add(const char *label) {
   strcpy(s_onoff_rep + cur, label);
 }
 
+static void pwm_rep_add(const char *label) {
+  size_t cur = strlen(s_pwm_rep);
+  size_t need = strlen(label) + (cur > 0 ? 1u : 0u);
+  if (cur + need >= sizeof(s_pwm_rep)) return;
+  if (cur > 0) s_pwm_rep[cur++] = ',';
+  strcpy(s_pwm_rep + cur, label);
+}
+
 void execute_commands(char *cmd_str) {
   if (!cmd_str || *cmd_str == '\0') return;
 
   s_onoff_rep[0] = '\0';
+  s_pwm_rep[0] = '\0';
 
   bool sec_changed = false;   /* менялся On/Off у SECURITY-пина или Zigbee PIR */
   int  sec_last_id = -1;
@@ -366,7 +376,25 @@ void execute_commands(char *cmd_str) {
       cmd++; /* пропускаем # */
 
       int onoff_cmd = 0; /* 1 - команда-рубильник On/Off (ID#КОД*) */
-      if (*cmd >= '0' && *cmd <= '9' && *(cmd + 1) >= '0' &&
+      int pwm_cmd = 0;   /* 1 - яркость PWM: ID#P75* (SMS) / ID#975* (DTMF) */
+      if (*cmd == 'P' || *cmd == 'p' || *cmd == '9') {
+        const char *pq = cmd + 1;
+        int pnd = 0, pval = 0;
+        while (pnd < 3 && *pq >= '0' && *pq <= '9') {
+          pval = pval * 10 + (*pq - '0');
+          pq++;
+          pnd++;
+        }
+        if (pnd >= 1 && *pq == '*' && pval <= 100) {
+          value = pval;
+          cmd = (char *)pq + 1;
+          pwm_cmd = 1;
+          valid_format = 1;
+        }
+      }
+      if (pwm_cmd) {
+        /* уже разобрано выше */
+      } else if (*cmd >= '0' && *cmd <= '9' && *(cmd + 1) >= '0' &&
           *(cmd + 1) <= '9' && *(cmd + 2) == '*') {
         /* Две цифры и *: 00/11 - пины, 33/44 - Cron, 55/66 - PID */
         value = (*cmd - '0') * 10 + (*(cmd + 1) - '0');
@@ -394,7 +422,21 @@ void execute_commands(char *cmd_str) {
       }
 
       if (valid_format) {
-        if (onoff_cmd) {
+        if (pwm_cmd) {
+          char plabel[24];
+          if (remote_pwm_set(pin, sub, value, plabel, sizeof(plabel))) {
+            pwm_rep_add(plabel);
+            validcnt++;
+          } else {
+            char inv_str[40];
+            snprintf(inv_str, sizeof(inv_str), "%s%d#P%d*",
+                     invldcnt > 0 ? "," : "", pin, value);
+            if (strlen(invpins) + strlen(inv_str) < DTCM_BUF_GSM_INVPINS) {
+              strcat(invpins, inv_str);
+              invldcnt++;
+            }
+          }
+        } else if (onoff_cmd) {
           char olabel[24];
           if (remote_onoff_set(value, pin, sub, olabel, sizeof(olabel))) {
             onoff_rep_add(olabel);
@@ -422,7 +464,7 @@ void execute_commands(char *cmd_str) {
             invldcnt++;
           }
         } else if (IsZigbeePin(pin)) {
-          /* Zigbee-слоты: поддерживается только On/Off охранного PIR */
+          /* Zigbee-слоты: PIR, кнопка и обычные устройства */
           int zbi = ZbeeIdx(pin);
           if (zbee_is_pir(&ZigbeeConf[zbi]) && ZigbeeConf[zbi].zbee_ieee[0] != '\0' &&
               value >= 0 && value <= 2) {
@@ -433,6 +475,33 @@ void execute_commands(char *cmd_str) {
             zsec_changed = true;
             sec_last_id = pin;
 
+            char zcmd[16];
+            int zlen = snprintf(zcmd, sizeof(zcmd), "%s%d:%d",
+                                validcnt > 0 ? "," : "", pin, value);
+            if (zlen > 0 && zlen < (int)sizeof(zcmd) &&
+                strlen(vldpins) + (size_t)zlen < DTCM_BUF_GSM_VLDPINS) {
+              strcat(vldpins, zcmd);
+              validcnt++;
+            }
+          } else if (ZigbeeConf[zbi].zbee_role == ZBEE_ROLE_TRIGGER &&
+                     value >= 3 && value <= 5 &&
+                     cmd_button_exec(pin, value - 3) == 200) {
+            /* Zigbee-кнопка: SC/DC/LP, как у физической кнопки; в vldpins
+             * попадает только для отчёта (action_handler значения 3..5 игнорирует) */
+            char zcmd[16];
+            int zlen = snprintf(zcmd, sizeof(zcmd), "%s%d:%d",
+                                validcnt > 0 ? "," : "", pin, value);
+            if (zlen > 0 && zlen < (int)sizeof(zcmd) &&
+                strlen(vldpins) + (size_t)zlen < DTCM_BUF_GSM_VLDPINS) {
+              strcat(vldpins, zcmd);
+              validcnt++;
+            }
+          } else if (ZigbeeConf[zbi].zbee_role != ZBEE_ROLE_TRIGGER &&
+                     (ZigbeeConf[zbi].zbee_role == ZBEE_ROLE_SWITCH ||
+                      ZigbeeConf[zbi].zbee_ieee[0] != '\0') &&
+                     value >= 0 && value <= 2) {
+            /* Zigbee-выключатель и обычные устройства: ON/OFF/TOGGLE
+             * выполнит action_handler("CMD") */
             char zcmd[16];
             int zlen = snprintf(zcmd, sizeof(zcmd), "%s%d:%d",
                                 validcnt > 0 ? "," : "", pin, value);
@@ -654,6 +723,23 @@ void send_command_result_sms(void) {
                    ZigbeeConf[zbi].onoff == 1 ? "ON" : "OFF");
           strncat(sec_buf, zentry, sizeof(sec_buf) - strlen(sec_buf) - 1);
           sec_cnt++;
+        } else {
+          int zact = -1;
+          const char *zcolon = strchr(tok, ':');
+          if (zcolon) zact = atoi(zcolon + 1);
+          const char *zst = "OK";
+          if (ZigbeeConf[zbi].onoff == 0) zst = "DISABLED";
+          else if (zact == 0) zst = "OFF";
+          else if (zact == 1) zst = "ON";
+          else if (zact == 2) zst = "TOGGLE";
+          else if (zact == 3) zst = "SC";
+          else if (zact == 4) zst = "DC";
+          else if (zact == 5) zst = "LP";
+          char zentry[24];
+          snprintf(zentry, sizeof(zentry), "%s%s:%s", out_cnt > 0 ? "," : "",
+                   pin_number, zst);
+          strncat(out_buf, zentry, sizeof(out_buf) - strlen(out_buf) - 1);
+          out_cnt++;
         }
         tok = strtok(NULL, ",");
         continue;
@@ -742,8 +828,16 @@ void send_command_result_sms(void) {
              mlen > 0 ? " " : "", s_onoff_rep);
   }
 
+  /* Результаты команд яркости PWM (ID#P75*) */
+  if (s_pwm_rep[0] != '\0') {
+    size_t mlen = strlen(message);
+    snprintf(message + mlen, sizeof(message) - mlen, "%sPWM: %s",
+             mlen > 0 ? " " : "", s_pwm_rep);
+  }
+
   if ((has_type_10 && PinsConf[1].onoff == 1 && PinsConf[type_10_pin].onoff == 1) ||
-      (validcnt > 0 && PinsConf[1].onoff == 1)) {
+      (validcnt > 0 && PinsConf[1].onoff == 1) ||
+      (invldcnt > 0 && PinsConf[1].onoff == 1)) {
 
     if (strlen(invpins) > 0 && strcmp(invpins, "None") != 0) {
         int current_len = strlen(message);
@@ -771,6 +865,7 @@ void send_command_result_sms(void) {
   }
 
   s_onoff_rep[0] = '\0';
+  s_pwm_rep[0] = '\0';
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -928,6 +1023,20 @@ void process_sim800l_data(void) {
                   break;
                 }
 
+                /* Яркость PWM: P или 9, затем 1..3 цифры и звёздочка (30#P75*, 30#975*) */
+                if (c1 == 'P' || c1 == 'p' || c1 == '9') {
+                  const char *pw = q + 2;
+                  int pwn = 0;
+                  while (pwn < 3 && *pw >= '0' && *pw <= '9') {
+                    pw++;
+                    pwn++;
+                  }
+                  if (pwn >= 1 && *pw == '*') {
+                    has_cmd = true;
+                    break;
+                  }
+                }
+
                 /* Проверяем: цифра 0-5 и звёздочка (поддержка цифровых команд кнопок) */
                 if (c1 >= '0' && c1 <= '5' && c2 == '*') {
                   has_cmd = true;
@@ -947,17 +1056,23 @@ void process_sim800l_data(void) {
           }
 
           if (has_cmd) {
-            /* Убираем завершающий '#', если пользователь отправил его по привычке от DTMF */
+            /* Единая логика с DTMF: команда обязана заканчиваться на "*#" */
             int slen = strlen(sms_text);
-            if (slen >= 2 && sms_text[slen - 1] == '#' && sms_text[slen - 2] == '*') {
-              sms_text[slen - 1] = '\0';
-            }
+            bool term_ok = (slen >= 2 && sms_text[slen - 1] == '#' &&
+                            sms_text[slen - 2] == '*');
             memset(vldpins, 0, DTCM_BUF_GSM_VLDPINS);
             memset(invpins, 0, DTCM_BUF_GSM_INVPINS);
             validcnt = 0;
             invldcnt = 0;
 
-            execute_commands(sms_text);
+            if (term_ok) {
+              sms_text[slen - 1] = '\0'; /* execute_commands ждёт строку до последней '*' */
+              execute_commands(sms_text);
+            } else {
+              snprintf(invpins, DTCM_BUF_GSM_INVPINS, "No *# at end");
+              invldcnt = 1;
+              LOG_GSM("SMS command without *# at the end: %.160s\n", sms_text);
+            }
 
             /* SMS не создаёт голосовой звонок → NO CARRIER никогда не придёт.
              * Отправляем отчёт сразу после выполнения команд. */

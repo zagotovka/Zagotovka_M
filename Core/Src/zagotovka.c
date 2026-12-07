@@ -4909,6 +4909,13 @@ int remote_out_state(int id) {
 
 /* Переключатель (topin == 3). value: 0/1, 2 — toggle. */
 int cmd_switch_exec(int id, int value) {
+  if (IsZigbeePin(id)) {
+    ZigbeeVirtualPin *zp = &ZigbeeConf[ZbeeIdx(id)];
+    if (zp->zbee_role == ZBEE_ROLE_TRIGGER) return 400;
+    if (value == 2) value = zp->state ? 0 : 1;
+    if (value < 0 || value > 1) return 400;
+    return cmd_zigbee_exec(id, value, -1, -1);
+  }
   if (!IsPinId(id)) return 400;
   int idx = PinIdxFromId(id);
   if (PinsConf[idx].topin != 3) return 400;
@@ -4954,6 +4961,11 @@ int cmd_button_exec(int id, int action) {
 
 /* Яркость PWM-пина (topin == 5), value в процентах 0..100. */
 int cmd_pwm_exec(int id, int value) {
+  if (IsZigbeePin(id)) {
+    if (value < 0) value = 0;
+    if (value > 100) value = 100;
+    return cmd_zigbee_exec(id, -1, value, -1);
+  }
   if (!IsPinId(id)) return 400;
   uint8_t idx = (uint8_t)PinIdxFromId(id);
   if (PinsConf[idx].topin != 5) return 400;
@@ -5202,6 +5214,28 @@ uint32_t remote_state_hash(void) {
   return h ? h : 1u; /* 0 зарезервирован "нет данных" */
 }
 
+/* Ответ API для Zigbee-слота по коду cmd_*_exec. value < 0 - без значения. */
+static void api_zb_reply(struct mg_connection *c, int st, const char *what,
+                         int id, int value) {
+  if (st == 200) {
+    if (value >= 0)
+      mg_http_reply(c, 200, "Content-Type: text/plain\r\n",
+                    "%s %d set to %d\n", what, id, value);
+    else
+      mg_http_reply(c, 200, "Content-Type: text/plain\r\n",
+                    "%s %d: action performed\n", what, id);
+  } else if (st == 403) {
+    mg_http_reply(c, 403, "Content-Type: text/plain\r\n",
+                  "%s %d DISABLED (master off)\n", what, id);
+  } else if (st == 429 || st == 503) {
+    mg_http_reply(c, st, "Content-Type: text/plain\r\n",
+                  "%s %d: Zigbee busy, try again\n", what, id);
+  } else {
+    mg_http_reply(c, 400, NULL,
+                  "Error, %s with id = %d doesn't exist!\n", what, id);
+  }
+}
+
 void api_handler(struct mg_connection *c, struct mg_http_message *hm) {
   char id_str[10], value_str[10], token[11];
   int id = -1, value = -1;
@@ -5244,7 +5278,41 @@ void api_handler(struct mg_connection *c, struct mg_http_message *hm) {
 
     if (mg_http_get_var(&hm->query, "id", id_str, sizeof(id_str)) > 0) {
       id = atoi(id_str);
-      if (id >= 1 && id <= NUMPIN) {
+      if (IsZigbeePin(id)) {
+        /* Zigbee-слоты 90..289: PinsConf[] не используется */
+        if (strncmp(command, "switch", cmdlen) == 0) {
+          if (mg_http_get_var(&hm->query, "state", value_str,
+                              sizeof(value_str)) > 0) {
+            value = atoi(value_str);
+            api_zb_reply(c, cmd_switch_exec(id, value), "Switch", id, value);
+          } else {
+            mg_http_reply(c, 400, NULL, "Missing state parameter\n");
+          }
+        } else if (strncmp(command, "button", cmdlen) == 0) {
+          int which = strstr(full_uri, "single_click") ? 0
+                    : strstr(full_uri, "double_click") ? 1
+                    : strstr(full_uri, "long_press")  ? 2 : -1;
+          if (which < 0) {
+            mg_http_reply(c, 400, NULL,
+                          "Missing click type parameter "
+                          "(single_click/double_click/long_press)\n");
+          } else {
+            api_zb_reply(c, cmd_button_exec(id, which), "Button", id, -1);
+          }
+        } else if (strncmp(command, "pwm", cmdlen) == 0) {
+          if (mg_http_get_var(&hm->query, "dvalue", value_str,
+                              sizeof(value_str)) > 0) {
+            value = atoi(value_str);
+            if (value < 0) value = 0;
+            if (value > 100) value = 100;
+            api_zb_reply(c, cmd_pwm_exec(id, value), "PWM", id, value);
+          } else {
+            mg_http_reply(c, 400, NULL, "Missing dvalue parameter for pwm\n");
+          }
+        } else {
+          mg_http_reply(c, 400, NULL, "Invalid command\n");
+        }
+      } else if (id >= 1 && id <= NUMPIN) {
         int pin_idx = id - 1;
         if (strncmp(command, "switch", cmdlen) == 0) {
           if (PinsConf[pin_idx].topin == 3) { // SWITCH
@@ -8849,11 +8917,22 @@ void mqtt_message_handler(const char *topic, const char *payload) {
   if (strcmp(command, "switch") == 0 && IsZigbeePin(id)) {
     const char *sp = strstr(command_start, "state=");
     int sv;
-    if (sp != NULL && sscanf(sp + 6, "%d", &sv) == 1 && (sv == 0 || sv == 1)) {
-      int st = cmd_zigbee_exec(id, sv, -1, -1);
+    if (sp != NULL && sscanf(sp + 6, "%d", &sv) == 1 && sv >= 0 && sv <= 2) {
+      int st = cmd_switch_exec(id, sv);
       printf("[MQTT] Zigbee switch id=%d set to %d (status %d)\r\n", id, sv, st);
     } else {
       printf("[MQTT] Zigbee switch id=%d: invalid state\r\n", id);
+    }
+    return;
+  }
+  if (strcmp(command, "pwm") == 0 && IsZigbeePin(id)) {
+    const char *dp = strstr(command_start, "dvalue=");
+    int dv;
+    if (dp != NULL && sscanf(dp + 7, "%d", &dv) == 1 && dv >= 0 && dv <= 100) {
+      int st = cmd_pwm_exec(id, dv);
+      printf("[MQTT] Zigbee pwm id=%d set to %d%% (status %d)\r\n", id, dv, st);
+    } else {
+      printf("[MQTT] Zigbee pwm id=%d: invalid dvalue\r\n", id);
     }
     return;
   }
@@ -10692,6 +10771,27 @@ int remote_onoff_set(int code, int id, int sub, char *label, size_t label_sz) {
     case 66: return sub > 0 ? 0 : remote_onoff_pid(id, 1, label, label_sz);
     default: return 0;
   }
+}
+
+/* Яркость PWM по SMS/DTMF: ID#P75*# / ID#975*#. Только PWM без энкодера и без
+ * PID (как у рубильника On/Off) и Zigbee-димеры. Возврат 1 - выполнено. */
+int remote_pwm_set(int id, int sub, int pct, char *label, size_t label_sz) {
+  if (label == NULL || label_sz == 0) return 0;
+  label[0] = '\0';
+  if (sub > 0 || pct < 0 || pct > 100) return 0;
+  if (IsPinId(id)) {
+    uint8_t idx = (uint8_t)PinIdxFromId(id);
+    if (PinsConf[idx].topin != 5) return 0;
+    if (pwm_owned_by_pid(idx) || pwm_has_encoder_link(idx) ||
+        is_pin_in_autotune(idx))
+      return 0;
+  } else if (!IsZigbeePin(id)) {
+    return 0;
+  }
+  if (cmd_pwm_exec(id, pct) != 200) return 0;
+  remote_defer_save(IsZigbeePin(id) ? 7 : 1);
+  snprintf(label, label_sz, "Pin%d=%d%%", id, pct);
+  return 1;
 }
 
 void send_sms(int index) {

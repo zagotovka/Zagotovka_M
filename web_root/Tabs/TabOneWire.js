@@ -245,7 +245,7 @@ const HELP_CONTENT = {
 <h2 class="text-xl font-bold text-black">Управление по SMS и DTMF</h2>
 <div>
 <h3 class="text-lg font-bold text-black mb-2">Рубильник On/Off по SMS и DTMF</h3>
-<p class="mb-2">Ползунок On/Off любой строки этой страницы можно переключить с телефона, номер которого указан в настройках SIM800L: SMS-сообщением или во время звонка (тональный набор DTMF). Формат команды одинаков на всех страницах: <b>ID#КОД*</b>, где ID - число из колонки ID нужной строки. Здесь команда переключает ползунок всего пина, то есть сразу всех его датчиков.</p>
+<p class="mb-2">Ползунок On/Off любой строки этой страницы можно переключить с телефона, номер которого указан в настройках SIM800L: SMS-сообщением или во время звонка (тональный набор DTMF). Формат команды одинаков на всех страницах: <b>ID#КОД*#</b>, где ID - число из колонки ID нужной строки. Здесь команда переключает ползунок всего пина, то есть сразу всех его датчиков.</p>
 <table class="w-full mb-3 bg-white/70">
 <thead>
 <tr>
@@ -255,12 +255,12 @@ const HELP_CONTENT = {
 </tr>
 </thead>
 <tbody>
-<tr><td class="border px-4 py-2">Отключить строку (ползунок Off)</td><td class="border px-4 py-2"><code>${'5#00*'}</code></td><td class="border px-4 py-2"><code>${'5#00*#'}</code></td></tr>
-<tr><td class="border px-4 py-2">Включить строку (ползунок On)</td><td class="border px-4 py-2"><code>${'5#11*'}</code></td><td class="border px-4 py-2"><code>${'5#11*#'}</code></td></tr>
+<tr><td class="border px-4 py-2">Отключить строку (ползунок Off)</td><td class="border px-4 py-2"><code>${'5#00*#'}</code></td><td class="border px-4 py-2"><code>${'5#00*#'}</code></td></tr>
+<tr><td class="border px-4 py-2">Включить строку (ползунок On)</td><td class="border px-4 py-2"><code>${'5#11*#'}</code></td><td class="border px-4 py-2"><code>${'5#11*#'}</code></td></tr>
 </tbody>
 </table>
 <p class="mb-2">В таблице ID = 5 - это пример, подставьте ID своей строки.</p>
-<p class="mb-2">Несколько команд подряд: <code>${'5#00*7#11*'}</code> (SMS) и <code>${'5#00*7#11*#'}</code> (звонок). Ввод во время звонка всегда завершается символами <code>${'*#'}</code>: последняя команда уже заканчивается на <code>${'*'}</code>, поэтому в конце добавляется только <code>${'#'}</code>.</p>
+<p class="mb-2">Несколько команд подряд: <code>${'5#00*7#11*#'}</code> (одинаково в SMS и при звонке). Команда всегда завершается символами <code>${'*#'}</code>: последняя команда уже заканчивается на <code>${'*'}</code>, поэтому в конце добавляется только <code>${'#'}</code>. SMS без <code>*#</code> в конце не выполняется.</p>
 <p class="mb-2">Коды для всех страниц: Button, Switch, Encoder, OneWire, Security, Zigbee - <b>00</b> (выкл) и <b>11</b> (вкл); Cron - <b>33</b> и <b>44</b>; PID - <b>55</b> и <b>66</b>.</p>
 <p class="mb-2">В ответ приходит SMS-отчёт, например <code>${'OnOff: Pin5=OFF'}</code> Он подтверждает, что команда выполнена и ползунок пина переключён, а не перепроверяет показания датчика. Отчёт отправляется, только если включён общий ползунок SIM800L. Неверные команды (в том числе для пина, на котором не выбран датчик) попадают в список Invld pins/cmd.</p>
 </div>
@@ -574,7 +574,7 @@ const HELP_CONTENT = {
 <h2 class="text-xl font-bold text-black">Control by SMS and DTMF</h2>
 <div>
 <h3 class="text-lg font-bold text-black mb-2">On/Off switch by SMS and DTMF</h3>
-<p class="mb-2">The On/Off slider of any row on this page can be switched from the phone number set in the SIM800L settings: by SMS or during a call (DTMF tones). The command format is the same on every page: <b>ID#CODE*</b>, where ID is the number from the ID column of the needed row. Here the command switches the slider of the whole pin, that is of all its sensors at once.</p>
+<p class="mb-2">The On/Off slider of any row on this page can be switched from the phone number set in the SIM800L settings: by SMS or during a call (DTMF tones). The command format is the same on every page: <b>ID#CODE*#</b>, where ID is the number from the ID column of the needed row. Here the command switches the slider of the whole pin, that is of all its sensors at once.</p>
 <table class="w-full mb-3 bg-white/70">
 <thead>
 <tr>
@@ -584,12 +584,12 @@ const HELP_CONTENT = {
 </tr>
 </thead>
 <tbody>
-<tr><td class="border px-4 py-2">Turn the row off (slider Off)</td><td class="border px-4 py-2"><code>${'5#00*'}</code></td><td class="border px-4 py-2"><code>${'5#00*#'}</code></td></tr>
-<tr><td class="border px-4 py-2">Turn the row on (slider On)</td><td class="border px-4 py-2"><code>${'5#11*'}</code></td><td class="border px-4 py-2"><code>${'5#11*#'}</code></td></tr>
+<tr><td class="border px-4 py-2">Turn the row off (slider Off)</td><td class="border px-4 py-2"><code>${'5#00*#'}</code></td><td class="border px-4 py-2"><code>${'5#00*#'}</code></td></tr>
+<tr><td class="border px-4 py-2">Turn the row on (slider On)</td><td class="border px-4 py-2"><code>${'5#11*#'}</code></td><td class="border px-4 py-2"><code>${'5#11*#'}</code></td></tr>
 </tbody>
 </table>
 <p class="mb-2">In the table ID = 5 is an example, use the ID of your own row.</p>
-<p class="mb-2">Several commands in a row: <code>${'5#00*7#11*'}</code> (SMS) and <code>${'5#00*7#11*#'}</code> (call). Input during a call always ends with the characters <code>${'*#'}</code>: the last command already ends with <code>${'*'}</code>, so only <code>${'#'}</code> is added at the end.</p>
+<p class="mb-2">Several commands in a row: <code>${'5#00*7#11*#'}</code> (the same in SMS and during a call). A command always ends with the characters <code>${'*#'}</code>: the last command already ends with <code>${'*'}</code>, so only <code>${'#'}</code> is added at the end. An SMS without <code>*#</code> at the end is not executed.</p>
 <p class="mb-2">Codes for all pages: Button, Switch, Encoder, OneWire, Security, Zigbee - <b>00</b> (off) and <b>11</b> (on); Cron - <b>33</b> and <b>44</b>; PID - <b>55</b> and <b>66</b>.</p>
 <p class="mb-2">A report SMS comes back in reply, for example <code>${'OnOff: Pin5=OFF'}</code> It confirms that the command was executed and the pin slider was switched; it does not re-check the sensor readings. The report is sent only if the main SIM800L slider is on. Wrong commands (including a pin with no sensor selected) go to the Invld pins/cmd list.</p>
 </div>

@@ -1019,7 +1019,7 @@ const HOW = {
       <li>Под таблицей нажимаем <b>"+"</b>: появляется строка <b>No = 1</b></li>
       <li>В <b>Edit</b> этой строки: <b>PWM Pin</b> = PE9, <b>Selected sensor</b> = DS18B20, <b>Dev. ser. number</b> = 28B63A75D0013C7B, <b>Presets</b> = 5 Тёплый пол, <b>t_set</b> = 28</li>
       <li>Включаем <b>On/Off</b>, жмём <b>Save changes</b>, затем <b>Run tune</b> и ждём зелёную кнопку</li>
-      <li>Выключить регулятор с телефона: SMS ${codeEl('1#55*')}, включить обратно: ${codeEl('1#66*')} (здесь 1 - номер из колонки No)</li>
+      <li>Выключить регулятор с телефона: SMS ${codeEl('1#55*#')}, включить обратно: ${codeEl('1#66*#')} (здесь 1 - номер из колонки No)</li>
     `,
     exTitle: 'Примеры из жизни: что на самом деле умеет эта страница',
     exIntro: 'Номера, датчики и градусы условные.',
@@ -1031,7 +1031,7 @@ const HOW = {
       },
       {
         t: 'Тёплый пол по дороге на дачу',
-        c: 'SMS 1#66* с номера из настроек SIM800L включает регулятор 1 (номер из колонки No), 1#55* выключает; ответ OnOff: PID1=ON приходит при включённом общем ползунке SIM800L.',
+        c: 'SMS 1#66*# с номера из настроек SIM800L включает регулятор 1 (номер из колонки No), 1#55*# выключает; ответ OnOff: PID1=ON приходит при включённом общем ползунке SIM800L.',
         r: 'Результат: тёплый дом к приезду.',
       },
       {
@@ -1082,7 +1082,7 @@ const HOW = {
       <li>Press <b>"+"</b> under the table: a row with <b>No = 1</b> appears</li>
       <li>In <b>Edit</b> of that row: <b>PWM Pin</b> = PE9, <b>Selected sensor</b> = DS18B20, <b>Dev. ser. number</b> = 28B63A75D0013C7B, <b>Presets</b> = 5 Warm floor, <b>t_set</b> = 28</li>
       <li>Turn on <b>On/Off</b>, press <b>Save changes</b>, then <b>Run tune</b> and wait for the green button</li>
-      <li>Turn the controller off from your phone: SMS ${codeEl('1#55*')}, back on: ${codeEl('1#66*')} (here 1 is the number from the No column)</li>
+      <li>Turn the controller off from your phone: SMS ${codeEl('1#55*#')}, back on: ${codeEl('1#66*#')} (here 1 is the number from the No column)</li>
     `,
     exTitle: 'Real-life examples: what this page can really do',
     exIntro: 'Numbers, sensors and degrees are made up.',
@@ -1094,7 +1094,7 @@ const HOW = {
       },
       {
         t: 'Warm floor on the way to the cottage',
-        c: 'SMS 1#66* from the number in the SIM800L settings turns controller 1 on (the number from the No column), 1#55* turns it off; the reply OnOff: PID1=ON arrives if the common SIM800L slider is on.',
+        c: 'SMS 1#66*# from the number in the SIM800L settings turns controller 1 on (the number from the No column), 1#55*# turns it off; the reply OnOff: PID1=ON arrives if the common SIM800L slider is on.',
         r: 'Result: a warm house on arrival.',
       },
       {
@@ -1195,12 +1195,12 @@ function PidHelp({ lang }) {
         true,
         html`
           <p class=${C.p}>${L === 'ru'
-            ? 'Ползунок On/Off любого PID-канала можно переключить с телефона, номер которого указан в настройках SIM800L: SMS-сообщением или во время звонка (тональный набор DTMF). Формат команды: ID#КОД*, где ID - число из колонки No нужного регулятора (нумерация с 1). Отключить: КОД = 55. Включить: КОД = 66.'
-            : 'The On/Off slider of any PID channel can be switched from the phone number set in the SIM800L settings: by SMS or during a call (DTMF tones). Command format: ID#CODE*, where ID is the number from the No column of the needed controller (numbered from 1). Turn off: CODE = 55. Turn on: CODE = 66.'}</p>
+            ? 'Ползунок On/Off любого PID-канала можно переключить с телефона, номер которого указан в настройках SIM800L: SMS-сообщением или во время звонка (тональный набор DTMF). Формат команды: ID#КОД*#, где ID - число из колонки No нужного регулятора (нумерация с 1). Отключить: КОД = 55. Включить: КОД = 66.'
+            : 'The On/Off slider of any PID channel can be switched from the phone number set in the SIM800L settings: by SMS or during a call (DTMF tones). Command format: ID#CODE*#, where ID is the number from the No column of the needed controller (numbered from 1). Turn off: CODE = 55. Turn on: CODE = 66.'}</p>
           <ul class=${UL}>
-            <li>${L === 'ru' ? 'Отключить PID 2: SMS 2#55*, звонок 2#55*#' : 'Turn PID 2 off: SMS 2#55*, call 2#55*#'}</li>
-            <li>${L === 'ru' ? 'Включить PID 2: SMS 2#66*, звонок 2#66*#' : 'Turn PID 2 on: SMS 2#66*, call 2#66*#'}</li>
-            <li>${L === 'ru' ? 'Несколько команд: SMS 2#55*3#66*, звонок 2#55*3#66*#. Ввод во время звонка всегда завершается символами *#.' : 'Several commands: SMS 2#55*3#66*, call 2#55*3#66*#. Input during a call always ends with *#.'}</li>
+            <li>${L === 'ru' ? 'Отключить PID 2: SMS 2#55*#, звонок 2#55*#' : 'Turn PID 2 off: SMS 2#55*#, call 2#55*#'}</li>
+            <li>${L === 'ru' ? 'Включить PID 2: SMS 2#66*#, звонок 2#66*#' : 'Turn PID 2 on: SMS 2#66*#, call 2#66*#'}</li>
+            <li>${L === 'ru' ? 'Несколько команд: SMS 2#55*3#66*#, звонок 2#55*3#66*#. Команда всегда завершается символами *# - и в SMS, и при звонке. SMS без *# в конце не выполняется.' : 'Several commands: SMS 2#55*3#66*#, call 2#55*3#66*#. A command always ends with *# - in SMS and during a call. An SMS without *# at the end is not executed.'}</li>
             <li>${L === 'ru' ? 'Коды для всех страниц: Button, Switch, Encoder, OneWire, Security, Zigbee - 00 (выкл) и 11 (вкл); Cron - 33 и 44; PID - 55 и 66.' : 'Codes for all pages: Button, Switch, Encoder, OneWire, Security, Zigbee - 00 (off) and 11 (on); Cron - 33 and 44; PID - 55 and 66.'}</li>
             <li>${L === 'ru' ? 'В ответ приходит SMS-отчёт, например OnOff: PID2=OFF (только если включён общий ползунок SIM800L). Неверные команды попадают в список Invld pins/cmd.' : 'An SMS report is sent back, for example OnOff: PID2=OFF (only if the common SIM800L slider is On). Wrong commands are listed in Invld pins/cmd.'}</li>
           </ul>
