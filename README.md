@@ -73,6 +73,17 @@ Zagotovka-M is built so that one controller serves the whole house: in the wired
 
 None of this means ESP32 is worse. For standalone Wi-Fi nodes ESPHome is still an excellent choice, and such devices connect to Zagotovka-M easily through MQTT.
 
+## Scaling to large homes
+
+A single board provides 89 physical pins (24 with hardware PWM) and 200 virtual Zigbee slots, which easily covers an apartment or a medium-sized house. For larger properties (multi-story houses, garages, workshops, or outdoor areas), the system scales horizontally by adding two, three, or more Zagotovka-M controllers.
+
+This approach multiplies all resources (178, 267+ physical pins) and offers clear engineering advantages over traditional fieldbus expansion systems (RS-485, CAN, Tree):
+
+* **No single point of failure.** In traditional setups, if the central PLC fails, the entire house goes down. With a dedicated controller per floor or building, an issue on one node does not affect the rest of the system.
+* **Lower cabling costs.** You do not need to run hundreds of meters of cable from every floor and outbuilding into one massive main panel. Each controller sits in its local distribution box, and nodes connect to each other over a single Ethernet cable.
+* **Direct MQTT communication.** Multiple controllers link together via a shared MQTT broker (either built into one of the boards or external). A wall button on the first floor can directly toggle a relay on the second floor or in the garage with zero cloud or Home Assistant dependency.
+* **Full node autonomy.** Every controller keeps its own local logic, timers, PID loops, and optional GSM backup module.
+
 ## Quick start
 
 1. **Build or buy the board.** See [What to buy](#what-to-buy) and the wiring notes for electricians below.
@@ -145,7 +156,7 @@ Each board has two **different** things: **① Gerber** — the files you send t
 
 ### Assembly and connection. <a href="https://youtu.be/0MEFwOGv__A"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/b01398d510e53b7798d8fa7cf06d6fbc/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
-Wiring examples for the Zagotovka-CN12 board (click a picture to enlarge):
+Wiring examples (click a picture to enlarge):
 
 <!-- To add a new diagram: copy one <td> block below, change the file name and the caption. -->
 <table>
@@ -161,6 +172,16 @@ Wiring examples for the Zagotovka-CN12 board (click a picture to enlarge):
     <td align="center" valign="top" width="33%">
       <a href="icons/ES_Encoder.png" target="_blank"><img src="icons/ES_Encoder.png" alt="Wiring diagram: 2 rotary encoders → Zagotovka-CN12" width="260"></a><br>
       <sub>2 rotary encoders</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <a href="icons/ES_Security.png" target="_blank"><img src="icons/ES_Security.png" alt="Wiring diagram: Security → Zagotovka-CN12" width="260"></a><br>
+      <sub>Security</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <a href="icons/ES_1wire.png" target="_blank"><img src="icons/ES_1wire.png" alt="Wiring diagram: 1-Wire sensors → Zagotovka-CN12" width="260"></a><br>
+      <sub>1-Wire sensors</sub>
     </td>
   </tr>
 </table>
@@ -207,13 +228,17 @@ If you start the program outside the project folder, it downloads the bootloader
 
 ## Interface video guide.
 
-### How to use the "Switches" page <a href="https://youtu.be/C74IQA4-2aI"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/2d1cbc007f3da4553a70387ba9ce4421/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+### How to use the "Switches" page <a href="https://youtu.be/c15h3zleP9g"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/ac0cd8bc598ae492c84d5c126dd97a39/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
 <a href="icons/ES_Switch.png"><img src="icons/ES_Switch.png" alt="Wiring diagram: 2-gang wall switch → Zagotovka-CN12" width="220"></a><br><sub>Wiring diagram: 2-gang wall switch → Zagotovka-CN12 · click to enlarge</sub>
 
-### How to use the "Buttons" page <a href="https://youtu.be/pMmqkwCnVaM"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/b3336efe85e3811c379922c55f8c6e0f/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+### How to use the "Buttons" page <a href="https://youtu.be/f8DAfwnuwFo"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/43ae50a700eccce80f62fbece67d43bc/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
 <a href="icons/ES_Button.png"><img src="icons/ES_Button.png" alt="Wiring diagram: button → Zagotovka-CN12" width="220"></a><br><sub>Wiring diagram: button → Zagotovka-CN12 · click to enlarge</sub>
+
+### Guide to using the PWM and Encoders page <a href="https://youtu.be/srdu4TXgf0Y"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/7450d85995bfb8fcca32b55c95d941bd/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+<a href="icons/ES_Encoder.png"><img src="icons/ES_Encoder.png" alt="Wiring diagram: 2 rotary encoders → Zagotovka-CN12" width="220"></a><br><sub>Wiring diagram: 2 rotary encoders → Zagotovka-CN12 · click to enlarge</sub>
 
 ### How to use the "Encoders" page (under development) <a href="https://youtu.be/mRENaW0x7i8"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/2289862620f6aff184af8c90487910ff/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
@@ -221,7 +246,13 @@ If you start the program outside the project folder, it downloads the bootloader
 
 ### How to use the "Timers" page <a href="https://youtu.be/8pgqBO4cKdg"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/1268e322b1618adb77710be2fff14bf2/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 ### How to use the "OneWire" page <a href="https://youtu.be/FTfkruXgUT0"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/11652a191dc348f2218f202b141a8c76/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+<a href="icons/ES_1wire.png"><img src="icons/ES_1wire.png" alt="Wiring diagram: 1-Wire sensors → Zagotovka-CN12" width="220"></a><br><sub>Wiring diagram: 1-Wire sensors → Zagotovka-CN12 · click to enlarge</sub>
+
 ### How to use the "Security" page <a href="https://youtu.be/N9od6Ji41jU"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/0043b0287f85fee9c82f10104955ec85/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+<a href="icons/ES_Security.png"><img src="icons/ES_Security.png" alt="Wiring diagram: Security → Zagotovka-CN12" width="220"></a><br><sub>Wiring diagram: Security → Zagotovka-CN12 · click to enlarge</sub>
+
 ### How to set up "HTTPS" for remote management from anywhere in the world. <a href="https://youtu.be/w-ke9_BD0vk"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/9899433b2f574b507cda7e50bfcd342b/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 ### [Download 'CertGeneration.sh'](https://github.com/zagotovka/Zagotovka_M/raw/main/scripts/CertGeneration.sh) for certificate generation (right-click and select "Save link as").
 ### Dangerous bug that can lead to fatal consequences! <a href="https://youtu.be/F0R1ltD-ztE"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/1d4476ca90e75804371516bbc6726cdd/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>

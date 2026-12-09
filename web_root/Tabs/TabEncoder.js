@@ -500,7 +500,74 @@ ru: html`
 </section>
 <section class="rounded-2xl border-2 bg-sky-50 border-sky-300 p-5 space-y-4">
 <h2 class="text-xl font-bold text-black">Управление по SMS и DTMF</h2>
-<div><h4 class="text-lg font-bold text-black mt-4 mb-2">Рубильник On/Off по SMS и DTMF</h4><p class="mb-2">Ползунок On/Off строки энкодера или PWM без энкодера на этой странице можно переключить с телефона, номер которого указан в настройках SIM800L: SMS-сообщением или во время звонка (тональный набор DTMF). Формат команды одинаков на всех страницах: <b>ID#КОД*#</b>, где ID - число из колонки ID нужной строки.</p><table class="w-full border-collapse my-2 bg-white/70"><thead><tr><th class="border px-3 py-1 text-left font-bold text-black bg-black/5">Действие</th><th class="border px-3 py-1 text-left font-bold text-black bg-black/5">SMS</th><th class="border px-3 py-1 text-left font-bold text-black bg-black/5">DTMF (во время звонка)</th></tr></thead><tbody><tr><td class="border px-3 py-1">Отключить строку (ползунок Off)</td><td class="border px-3 py-1"><code>5#00*#</code></td><td class="border px-3 py-1"><code>5#00*#</code></td></tr><tr><td class="border px-3 py-1">Включить строку (ползунок On)</td><td class="border px-3 py-1"><code>5#11*#</code></td><td class="border px-3 py-1"><code>5#11*#</code></td></tr></tbody></table><p class="mb-2">В таблице ID = 5 - это пример, подставьте ID своей строки.</p><p class="mb-2">Несколько команд подряд: <code>5#00*7#11*#</code> (одинаково в SMS и при звонке). Команда всегда завершается символами <code>*#</code>: последняя команда уже заканчивается на <code>*</code>, поэтому в конце добавляется только <code>#</code>. SMS без <code>*#</code> в конце не выполняется.</p><p class="mb-2">Коды для всех страниц: Button, Switch, Encoder, OneWire, Security, Zigbee - <b>00</b> (выкл) и <b>11</b> (вкл); Cron - <b>33</b> и <b>44</b>; PID - <b>55</b> и <b>66</b>.</p><p class="mb-2">В ответ приходит SMS-отчёт, например <code>OnOff: Pin5=OFF</code> (отчёт отправляется, только если включён общий ползунок SIM800L). Неверные команды попадают в список Invld pins/cmd.</p><p class="mb-2"><b>Строка PWM без энкодера:</b> <code>12#00*#</code> выключает выход (на нём 0%, заданная яркость запоминается), <code>12#11*#</code> включает его обратно; ответ - <code>OnOff: Pin12=OFF</code> или <code>OnOff: Pin12=ON</code>. ID = 12 - пример, подставьте ID своей строки. Состояние рубильника сохраняется и после перезагрузки.</p><p class="mb-2">Команда отклоняется (попадёт в Invld pins/cmd), если PWM подключён к энкодеру (используйте ID энкодера), управляется PID (используйте коды PID 55 и 66) или идёт автотюн PID.</p><p class="mb-2"><b>Задать яркость PWM:</b> SMS <code>12#P75*#</code> ставит 75% на строке с ID 12; при звонке (в тональном наборе букв нет) то же самое набирается цифрами: <code>12#975*#</code> - цифра 9 заменяет букву P. Значение от 0 до 100. Цифровой вариант работает и в SMS. Несколько команд подряд: <code>12#P75*13#P20*#</code>. Как и все команды, она всегда заканчивается на <code>*#</code>. Ответ приходит SMS-отчётом: <code>OnOff: Pin12=75%</code>. Работает для строк PWM без энкодера и без PID и для Zigbee-димеров; в остальных случаях команда попадёт в Invld pins/cmd.</p></div>
+<div><h4 class="text-lg font-bold text-black mt-4 mb-2">Рубильник On/Off по SMS и DTMF</h4><p class="mb-2">Ползунок On/Off строки энкодера или PWM без энкодера на этой странице можно переключить с телефона, номер которого указан в настройках SIM800L: SMS-сообщением или во время звонка (тональный набор DTMF). Формат команды одинаков на всех страницах: <b>ID#КОД*#</b>, где ID - число из колонки ID нужной строки.</p><table class="w-full border-collapse my-2 bg-white/70"><thead><tr><th class="border px-3 py-1 text-left font-bold text-black bg-black/5">Действие</th><th class="border px-3 py-1 text-left font-bold text-black bg-black/5">SMS</th><th class="border px-3 py-1 text-left font-bold text-black bg-black/5">DTMF (во время звонка)</th></tr></thead><tbody><tr><td class="border px-3 py-1">Отключить строку (ползунок Off)</td><td class="border px-3 py-1"><code>5#00*#</code></td><td class="border px-3 py-1"><code>5#00*#</code></td></tr><tr><td class="border px-3 py-1">Включить строку (ползунок On)</td><td class="border px-3 py-1"><code>5#11*#</code></td><td class="border px-3 py-1"><code>5#11*#</code></td></tr></tbody></table><p class="mb-2">В таблице ID = 5 - это пример, подставьте ID своей строки.</p></div>
+<div>
+<h3 class="text-lg font-bold text-black mb-2">Примеры SMS и DTMF команд</h3>
+<table class="w-full bg-white/70">
+<thead>
+<tr>
+<th class="border px-4 py-2 text-left font-bold text-black bg-black/5">Источник</th>
+<th class="border px-4 py-2 text-left font-bold text-black bg-black/5">Команда</th>
+<th class="border px-4 py-2 text-left font-bold text-black bg-black/5">Описание</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="border px-4 py-2">SMS, DTMF (Звонок)</td>
+<td class="border px-4 py-2">5#00*7#11*#</td>
+<td class="border px-4 py-2">Несколько команд подряд (одинаково в SMS и при звонке). Команда всегда завершается символами <b>*#</b>: последняя команда уже заканчивается на <b>*</b>, поэтому в конце добавляется только <b>#</b>. SMS без <b>*#</b> в конце не выполняется.</td>
+</tr>
+<tr>
+<td class="border px-4 py-2">Ответ</td>
+<td class="border px-4 py-2">OnOff: Pin5=OFF</td>
+<td class="border px-4 py-2">В ответ приходит SMS-отчёт (отчёт отправляется, только если включён общий ползунок SIM800L). Неверные команды попадают в список Invld pins/cmd.</td>
+</tr>
+<tr>
+<td class="border px-4 py-2">SMS</td>
+<td class="border px-4 py-2">12#00*#</td>
+<td class="border px-4 py-2"><b>Строка PWM без энкодера:</b> выключает выход (на нём 0%, заданная яркость запоминается). ID = 12 - пример, подставьте ID своей строки. Состояние рубильника сохраняется и после перезагрузки.</td>
+</tr>
+<tr>
+<td class="border px-4 py-2">SMS</td>
+<td class="border px-4 py-2">12#11*#</td>
+<td class="border px-4 py-2">Включает строку PWM обратно.</td>
+</tr>
+<tr>
+<td class="border px-4 py-2">Ответ</td>
+<td class="border px-4 py-2">OnOff: Pin12=OFF / OnOff: Pin12=ON</td>
+<td class="border px-4 py-2">Ответ на две команды выше.</td>
+</tr>
+<tr>
+<td class="border px-4 py-2">SMS</td>
+<td class="border px-4 py-2">12#P75*#</td>
+<td class="border px-4 py-2"><b>Задать яркость PWM:</b> ставит 75% на строке с ID 12. Значение от 0 до 100.</td>
+</tr>
+<tr>
+<td class="border px-4 py-2">DTMF (Звонок)</td>
+<td class="border px-4 py-2">12#975*#</td>
+<td class="border px-4 py-2">Аналог 12#P75*#. В тональном наборе букв нет, поэтому цифра <b>9</b> заменяет букву P. Цифровой вариант работает и в SMS.</td>
+</tr>
+<tr>
+<td class="border px-4 py-2">SMS</td>
+<td class="border px-4 py-2">12#P75*13#P20*#</td>
+<td class="border px-4 py-2">Несколько команд подряд. Как и все команды, она всегда заканчивается на <b>*#</b>.</td>
+</tr>
+<tr>
+<td class="border px-4 py-2">Ответ</td>
+<td class="border px-4 py-2">OnOff: Pin12=75%</td>
+<td class="border px-4 py-2">SMS-отчёт после задания яркости. Работает для строк PWM без энкодера и без PID и для Zigbee-димеров; в остальных случаях команда попадёт в Invld pins/cmd.</td>
+</tr>
+<tr>
+<td class="border px-4 py-2">Ответ</td>
+<td class="border px-4 py-2">Invld pins/cmd</td>
+<td class="border px-4 py-2">Команда отклоняется, если PWM подключён к энкодеру (используйте ID энкодера), управляется PID (используйте коды PID 55 и 66) или идёт автотюн PID.</td>
+</tr>
+</tbody>
+</table>
+<div class="mt-2 text-slate-700">
+Коды для всех страниц: Button, Switch, Encoder, OneWire, Security, Zigbee - <b>00</b> (выкл) и <b>11</b> (вкл); Cron - <b>33</b> и <b>44</b>; PID - <b>55</b> и <b>66</b>.
+</div>
+</div>
 </section>
 <section class="rounded-2xl border-2 bg-emerald-50 border-emerald-300 p-5 space-y-4">
 <h2 class="text-xl font-bold text-black">Управление по API (локальная сеть)</h2>
@@ -916,7 +983,74 @@ Let the encoder row have <b>ID = 20</b> and the PWM pin <b>ID = 4</b> (all pins 
 </section>
 <section class="rounded-2xl border-2 bg-sky-50 border-sky-300 p-5 space-y-4">
 <h2 class="text-xl font-bold text-black">Control by SMS and DTMF</h2>
-<div><h4 class="text-lg font-bold text-black mt-4 mb-2">On/Off switch by SMS and DTMF</h4><p class="mb-2">The On/Off slider of an encoder row or of a PWM row without an encoder on this page can be switched from the phone number set in the SIM800L settings: by SMS or during a call (DTMF tones). The command format is the same on every page: <b>ID#CODE*#</b>, where ID is the number from the ID column of the needed row.</p><table class="w-full border-collapse my-2 bg-white/70"><thead><tr><th class="border px-3 py-1 text-left font-bold text-black bg-black/5">Action</th><th class="border px-3 py-1 text-left font-bold text-black bg-black/5">SMS</th><th class="border px-3 py-1 text-left font-bold text-black bg-black/5">DTMF (during a call)</th></tr></thead><tbody><tr><td class="border px-3 py-1">Turn the row off (slider Off)</td><td class="border px-3 py-1"><code>5#00*#</code></td><td class="border px-3 py-1"><code>5#00*#</code></td></tr><tr><td class="border px-3 py-1">Turn the row on (slider On)</td><td class="border px-3 py-1"><code>5#11*#</code></td><td class="border px-3 py-1"><code>5#11*#</code></td></tr></tbody></table><p class="mb-2">In the table ID = 5 is an example, use the ID of your own row.</p><p class="mb-2">Several commands in a row: <code>5#00*7#11*#</code> (the same in SMS and during a call). A command always ends with <code>*#</code>: the last command already ends with <code>*</code>, so only <code>#</code> is added at the end. An SMS without <code>*#</code> at the end is not executed.</p><p class="mb-2">Codes for all pages: Button, Switch, Encoder, OneWire, Security, Zigbee - <b>00</b> (off) and <b>11</b> (on); Cron - <b>33</b> and <b>44</b>; PID - <b>55</b> and <b>66</b>.</p><p class="mb-2">An SMS report is sent back, for example <code>OnOff: Pin5=OFF</code> (the report is sent only if the common SIM800L slider is On). Wrong commands are listed in Invld pins/cmd.</p><p class="mb-2"><b>A PWM row without an encoder:</b> <code>12#00*#</code> turns the output off (it gives 0%, the set brightness is remembered), <code>12#11*#</code> turns it back on; the reply is <code>OnOff: Pin12=OFF</code> or <code>OnOff: Pin12=ON</code>. ID = 12 is an example, use the ID of your own row. The switch state is saved and kept after a reboot.</p><p class="mb-2">The command is rejected (it goes to Invld pins/cmd) if the PWM is connected to an encoder (use the encoder ID), is controlled by PID (use the PID codes 55 and 66) or PID autotune is running.</p><p class="mb-2"><b>Set PWM brightness:</b> SMS <code>12#P75*#</code> sets 75% on the row with ID 12; during a call (there are no letters in tone dialing) the same is typed with digits: <code>12#975*#</code> - the digit 9 replaces the letter P. The value is 0 to 100. The digit form works in SMS too. Several commands in a row: <code>12#P75*13#P20*#</code>. Like all commands, it always ends with <code>*#</code>. The reply is an SMS report: <code>OnOff: Pin12=75%</code>. It works for PWM rows without an encoder and without PID and for Zigbee dimmers; in other cases the command goes to Invld pins/cmd.</p></div>
+<div><h4 class="text-lg font-bold text-black mt-4 mb-2">On/Off switch by SMS and DTMF</h4><p class="mb-2">The On/Off slider of an encoder row or of a PWM row without an encoder on this page can be switched from the phone number set in the SIM800L settings: by SMS or during a call (DTMF tones). The command format is the same on every page: <b>ID#CODE*#</b>, where ID is the number from the ID column of the needed row.</p><table class="w-full border-collapse my-2 bg-white/70"><thead><tr><th class="border px-3 py-1 text-left font-bold text-black bg-black/5">Action</th><th class="border px-3 py-1 text-left font-bold text-black bg-black/5">SMS</th><th class="border px-3 py-1 text-left font-bold text-black bg-black/5">DTMF (during a call)</th></tr></thead><tbody><tr><td class="border px-3 py-1">Turn the row off (slider Off)</td><td class="border px-3 py-1"><code>5#00*#</code></td><td class="border px-3 py-1"><code>5#00*#</code></td></tr><tr><td class="border px-3 py-1">Turn the row on (slider On)</td><td class="border px-3 py-1"><code>5#11*#</code></td><td class="border px-3 py-1"><code>5#11*#</code></td></tr></tbody></table><p class="mb-2">In the table ID = 5 is an example, use the ID of your own row.</p></div>
+<div>
+<h3 class="text-lg font-bold text-black mb-2">SMS & DTMF Command Examples</h3>
+<table class="w-full bg-white/70">
+<thead>
+<tr>
+<th class="border px-4 py-2 text-left font-bold text-black bg-black/5">Source</th>
+<th class="border px-4 py-2 text-left font-bold text-black bg-black/5">Command</th>
+<th class="border px-4 py-2 text-left font-bold text-black bg-black/5">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="border px-4 py-2">SMS, DTMF (Call)</td>
+<td class="border px-4 py-2">5#00*7#11*#</td>
+<td class="border px-4 py-2">Several commands in a row (the same in SMS and during a call). A command always ends with <b>*#</b>: the last command already ends with <b>*</b>, so only <b>#</b> is added at the end. An SMS without <b>*#</b> at the end is not executed.</td>
+</tr>
+<tr>
+<td class="border px-4 py-2">Response</td>
+<td class="border px-4 py-2">OnOff: Pin5=OFF</td>
+<td class="border px-4 py-2">An SMS report is sent back (the report is sent only if the common SIM800L slider is On). Wrong commands are listed in Invld pins/cmd.</td>
+</tr>
+<tr>
+<td class="border px-4 py-2">SMS</td>
+<td class="border px-4 py-2">12#00*#</td>
+<td class="border px-4 py-2"><b>A PWM row without an encoder:</b> turns the output off (it gives 0%, the set brightness is remembered). ID = 12 is an example, use the ID of your own row. The switch state is saved and kept after a reboot.</td>
+</tr>
+<tr>
+<td class="border px-4 py-2">SMS</td>
+<td class="border px-4 py-2">12#11*#</td>
+<td class="border px-4 py-2">Turns the PWM row back on.</td>
+</tr>
+<tr>
+<td class="border px-4 py-2">Response</td>
+<td class="border px-4 py-2">OnOff: Pin12=OFF / OnOff: Pin12=ON</td>
+<td class="border px-4 py-2">The reply to the two commands above.</td>
+</tr>
+<tr>
+<td class="border px-4 py-2">SMS</td>
+<td class="border px-4 py-2">12#P75*#</td>
+<td class="border px-4 py-2"><b>Set PWM brightness:</b> sets 75% on the row with ID 12. The value is 0 to 100.</td>
+</tr>
+<tr>
+<td class="border px-4 py-2">DTMF (Call)</td>
+<td class="border px-4 py-2">12#975*#</td>
+<td class="border px-4 py-2">Same as 12#P75*#. There are no letters in tone dialing, so the digit <b>9</b> replaces the letter P. The digit form works in SMS too.</td>
+</tr>
+<tr>
+<td class="border px-4 py-2">SMS</td>
+<td class="border px-4 py-2">12#P75*13#P20*#</td>
+<td class="border px-4 py-2">Several commands in a row. Like all commands, it always ends with <b>*#</b>.</td>
+</tr>
+<tr>
+<td class="border px-4 py-2">Response</td>
+<td class="border px-4 py-2">OnOff: Pin12=75%</td>
+<td class="border px-4 py-2">SMS report after setting the brightness. It works for PWM rows without an encoder and without PID and for Zigbee dimmers; in other cases the command goes to Invld pins/cmd.</td>
+</tr>
+<tr>
+<td class="border px-4 py-2">Response</td>
+<td class="border px-4 py-2">Invld pins/cmd</td>
+<td class="border px-4 py-2">The command is rejected if the PWM is connected to an encoder (use the encoder ID), is controlled by PID (use the PID codes 55 and 66) or PID autotune is running.</td>
+</tr>
+</tbody>
+</table>
+<div class="mt-2 text-slate-700">
+Codes for all pages: Button, Switch, Encoder, OneWire, Security, Zigbee - <b>00</b> (off) and <b>11</b> (on); Cron - <b>33</b> and <b>44</b>; PID - <b>55</b> and <b>66</b>.
+</div>
+</div>
 </section>
 <section class="rounded-2xl border-2 bg-emerald-50 border-emerald-300 p-5 space-y-4">
 <h2 class="text-xl font-bold text-black">API control (local network)</h2>

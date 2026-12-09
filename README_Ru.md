@@ -73,6 +73,17 @@ Zigbee2MQTT, MQTT-брокер и Home Assistant могут работать в�
 
 Это не значит, что ESP32 хуже. Для отдельных Wi-Fi-узлов ESPHome остаётся отличным выбором, и такие устройства легко подключаются к Заготовке-M через MQTT.
 
+## Масштабирование на большие дома
+
+89 физических пинов (24 из них с аппаратным ШИМ) и 200 виртуальных слотов Zigbee на одну плату с запасом перекрывают потребности квартиры или среднего дома. Если объект больше (коттедж в несколько этажей, гараж, баня, участок), система масштабируется горизонтально — установкой двух, трёх и более контроллеров Zagotovka-M.
+
+При такой архитектуре все ресурсы умножаются кратно (178, 267 и более физических пинов), а сама система получает важные инженерные преимущества перед классическими шинами расширения (RS-485, CAN, Tree):
+
+* **Отказоустойчивость без единой точки отказа.** В классических системах выход из строя главного ПЛК полностью парализует весь дом. Если на каждом этаже или в отдельной постройке стоит свой контроллер, проблема на одном узле никак не затронет работу остальных.
+* **Экономия на кабельных трассах.** Не нужно тянуть сотни метров проводов со всего участка и всех этажей в один гигантский электрощит. Каждый контроллер ставится локально в свой щиток, а между собой они связываются одним кабелем Ethernet (витой парой).
+* **Прямая связь по MQTT.** Контроллеры объединяются в единую сеть через общий MQTT-брокер (встроенный в один из контроллеров или внешний). Кнопка на первом этаже может напрямую включать свет на втором или в гараже без задержек и без участия Home Assistant.
+* **Независимость и резервирование.** Каждый узел сохраняет полную автономность, свои таймеры, ПИД-регуляторы и, при необходимости, собственный GSM-модуль для резервного управления.
+
 ## Быстрый старт
 
 1. **Соберите или купите плату.** Смотрите [Что купить](#что-купить) и заметки для электриков ниже.
@@ -148,7 +159,7 @@ Zigbee2MQTT, MQTT-брокер и Home Assistant могут работать в�
 
 ### Сборка и подключение. <a href="https://youtu.be/0MEFwOGv__A"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/b01398d510e53b7798d8fa7cf06d6fbc/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
-Примеры подключения к плате Zagotovka-CN12 (нажмите на картинку, чтобы увеличить):
+Примеры подключения (нажмите на картинку, чтобы увеличить):
 
 <!-- Чтобы добавить новую схему: скопируйте один блок <td> ниже, поменяйте имя файла и подпись. -->
 <table>
@@ -164,6 +175,16 @@ Zigbee2MQTT, MQTT-брокер и Home Assistant могут работать в�
     <td align="center" valign="top" width="33%">
       <a href="icons/ES_Encoder.png" target="_blank"><img src="icons/ES_Encoder.png" alt="Схема подключения: 2 энкодера → Zagotovka-CN12" width="260"></a><br>
       <sub>2 энкодера</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <a href="icons/ES_Security.png" target="_blank"><img src="icons/ES_Security.png" alt="Схема подключения: Охранная система → Zagotovka-CN12" width="260"></a><br>
+      <sub>Безопасность/Security</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <a href="icons/ES_1wire.png" target="_blank"><img src="icons/ES_1wire.png" alt="Схема подключения: датчики 1-Wire → Zagotovka-CN12" width="260"></a><br>
+      <sub>Датчики 1-Wire</sub>
     </td>
   </tr>
 </table>
@@ -210,13 +231,17 @@ Zigbee2MQTT, MQTT-брокер и Home Assistant могут работать в�
 
 ## Видеогид по интерфейсу.
 
-### Как пользоваться страницей "Выключатели/Switch" <a href="https://youtu.be/C74IQA4-2aI"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/2d1cbc007f3da4553a70387ba9ce4421/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+### Как пользоваться страницей "Выключатели/Switch" <a href="https://youtu.be/c15h3zleP9g"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/ac0cd8bc598ae492c84d5c126dd97a39/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
 <a href="icons/ES_Switch.png"><img src="icons/ES_Switch.png" alt="Схема подключения: двухклавишный выключатель → Zagotovka-CN12" width="220"></a><br><sub>Схема подключения: двухклавишный выключатель → Zagotovka-CN12 · нажмите, чтобы увеличить</sub>
 
-### Как пользоваться страницей "Кнопки/Button" <a href="https://youtu.be/pMmqkwCnVaM"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/b3336efe85e3811c379922c55f8c6e0f/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+### Как пользоваться страницей "Кнопки/Button" <a href="https://youtu.be/f8DAfwnuwFo"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/43ae50a700eccce80f62fbece67d43bc/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
 <a href="icons/ES_Button.png"><img src="icons/ES_Button.png" alt="Схема подключения: кнопка → Zagotovka-CN12" width="220"></a><br><sub>Схема подключения: кнопка → Zagotovka-CN12 · нажмите, чтобы увеличить</sub>
+
+### Как пользоваться страницей "PWM/Encoder(s)" <a href="https://youtu.be/srdu4TXgf0Y"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/7450d85995bfb8fcca32b55c95d941bd/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+<a href="icons/ES_Encoder.png"><img src="icons/ES_Encoder.png" alt="Схема подключения: 2 энкодера → Zagotovka-CN12" width="220"></a><br><sub>Схема подключения: 2 энкодера → Zagotovka-CN12 · нажмите, чтобы увеличить</sub>
 
 ### Как пользоваться страницей "Энкодеры/Encoder" (в процессе разработки) <a href="https://youtu.be/mRENaW0x7i8"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/2289862620f6aff184af8c90487910ff/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
@@ -224,7 +249,13 @@ Zigbee2MQTT, MQTT-брокер и Home Assistant могут работать в�
 
 ### Как пользоваться страницей "Таймеры/Timer" <a href="https://youtu.be/8pgqBO4cKdg"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/1268e322b1618adb77710be2fff14bf2/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 ### Как пользоваться страницей "OneWire" <a href="https://youtu.be/FTfkruXgUT0"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/11652a191dc348f2218f202b141a8c76/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+<a href="icons/ES_1wire.png"><img src="icons/ES_1wire.png" alt="Схема подключения: датчики 1-Wire → Zagotovka-CN12" width="220"></a><br><sub>Схема подключения: датчики 1-Wire → Zagotovka-CN12 · нажмите, чтобы увеличить</sub>
+
 ### Как пользоваться страницей "Безопасность/Security" <a href="https://youtu.be/N9od6Ji41jU"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/0043b0287f85fee9c82f10104955ec85/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+<a href="icons/ES_Security.png"><img src="icons/ES_Security.png" alt="Схема подключения: охранная система → Zagotovka-CN12" width="220"></a><br><sub>Схема подключения: охранная система → Zagotovka-CN12 · нажмите, чтобы увеличить</sub>
+
 ### Как настроить "HTTPS" для удаленного управления из любой точки мира. <a href="https://youtu.be/w-ke9_BD0vk"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/9899433b2f574b507cda7e50bfcd342b/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 ### [Скачать 'CertGeneration.sh'](https://github.com/zagotovka/Zagotovka_M/raw/main/scripts/CertGeneration.sh) для генерации сертификатов (нажмите правой кнопкой мыши и выберите "Сохранить ссылку как").
 ### Опасный баг, который может привести к летальному исходу! <a href="https://youtu.be/F0R1ltD-ztE"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/1d4476ca90e75804371516bbc6726cdd/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
