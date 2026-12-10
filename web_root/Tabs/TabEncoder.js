@@ -513,7 +513,7 @@ ru: html`
 </thead>
 <tbody>
 <tr>
-<td class="border px-4 py-2">SMS, DTMF (Звонок)</td>
+<td class="border px-4 py-2 whitespace-nowrap">SMS, DTMF (Звонок)</td>
 <td class="border px-4 py-2">5#00*7#11*#</td>
 <td class="border px-4 py-2">Несколько команд подряд (одинаково в SMS и при звонке). Команда всегда завершается символами <b>*#</b>: последняя команда уже заканчивается на <b>*</b>, поэтому в конце добавляется только <b>#</b>. SMS без <b>*#</b> в конце не выполняется.</td>
 </tr>
@@ -543,7 +543,7 @@ ru: html`
 <td class="border px-4 py-2"><b>Задать яркость PWM:</b> ставит 75% на строке с ID 12. Значение от 0 до 100.</td>
 </tr>
 <tr>
-<td class="border px-4 py-2">DTMF (Звонок)</td>
+<td class="border px-4 py-2 whitespace-nowrap">DTMF (Звонок)</td>
 <td class="border px-4 py-2">12#975*#</td>
 <td class="border px-4 py-2">Аналог 12#P75*#. В тональном наборе букв нет, поэтому цифра <b>9</b> заменяет букву P. Цифровой вариант работает и в SMS.</td>
 </tr>
@@ -554,8 +554,8 @@ ru: html`
 </tr>
 <tr>
 <td class="border px-4 py-2">Ответ</td>
-<td class="border px-4 py-2">OnOff: Pin12=75%</td>
-<td class="border px-4 py-2">SMS-отчёт после задания яркости. Работает для строк PWM без энкодера и без PID и для Zigbee-димеров; в остальных случаях команда попадёт в Invld pins/cmd.</td>
+<td class="border px-4 py-2">PWM: Pin12=75%</td>
+<td class="border px-4 py-2">SMS-отчёт после задания яркости. Если команд несколько, значения идут через запятую: <b>PWM: Pin12=75%,Pin13=20%</b>. Работает для строк PWM без энкодера и без PID и для Zigbee-димеров; в остальных случаях команда попадёт в Invld pins/cmd.</td>
 </tr>
 <tr>
 <td class="border px-4 py-2">Ответ</td>
@@ -996,7 +996,7 @@ Let the encoder row have <b>ID = 20</b> and the PWM pin <b>ID = 4</b> (all pins 
 </thead>
 <tbody>
 <tr>
-<td class="border px-4 py-2">SMS, DTMF (Call)</td>
+<td class="border px-4 py-2 whitespace-nowrap">SMS, DTMF (Call)</td>
 <td class="border px-4 py-2">5#00*7#11*#</td>
 <td class="border px-4 py-2">Several commands in a row (the same in SMS and during a call). A command always ends with <b>*#</b>: the last command already ends with <b>*</b>, so only <b>#</b> is added at the end. An SMS without <b>*#</b> at the end is not executed.</td>
 </tr>
@@ -1026,7 +1026,7 @@ Let the encoder row have <b>ID = 20</b> and the PWM pin <b>ID = 4</b> (all pins 
 <td class="border px-4 py-2"><b>Set PWM brightness:</b> sets 75% on the row with ID 12. The value is 0 to 100.</td>
 </tr>
 <tr>
-<td class="border px-4 py-2">DTMF (Call)</td>
+<td class="border px-4 py-2 whitespace-nowrap">DTMF (Call)</td>
 <td class="border px-4 py-2">12#975*#</td>
 <td class="border px-4 py-2">Same as 12#P75*#. There are no letters in tone dialing, so the digit <b>9</b> replaces the letter P. The digit form works in SMS too.</td>
 </tr>
@@ -1037,8 +1037,8 @@ Let the encoder row have <b>ID = 20</b> and the PWM pin <b>ID = 4</b> (all pins 
 </tr>
 <tr>
 <td class="border px-4 py-2">Response</td>
-<td class="border px-4 py-2">OnOff: Pin12=75%</td>
-<td class="border px-4 py-2">SMS report after setting the brightness. It works for PWM rows without an encoder and without PID and for Zigbee dimmers; in other cases the command goes to Invld pins/cmd.</td>
+<td class="border px-4 py-2">PWM: Pin12=75%</td>
+<td class="border px-4 py-2">SMS report after setting the brightness. If there are several commands, the values are separated by commas: <b>PWM: Pin12=75%,Pin13=20%</b>. It works for PWM rows without an encoder and without PID and for Zigbee dimmers; in other cases the command goes to Invld pins/cmd.</td>
 </tr>
 <tr>
 <td class="border px-4 py-2">Response</td>

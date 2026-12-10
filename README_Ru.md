@@ -243,20 +243,26 @@ Zigbee2MQTT, MQTT-брокер и Home Assistant могут работать в�
 
 <a href="icons/ES_Encoder.png"><img src="icons/ES_Encoder.png" alt="Схема подключения: 2 энкодера → Zagotovka-CN12" width="220"></a><br><sub>Схема подключения: 2 энкодера → Zagotovka-CN12 · нажмите, чтобы увеличить</sub>
 
-### Как пользоваться страницей "Энкодеры/Encoder" (в процессе разработки) <a href="https://youtu.be/mRENaW0x7i8"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/2289862620f6aff184af8c90487910ff/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
-
-<a href="icons/ES_Encoder.png"><img src="icons/ES_Encoder.png" alt="Схема подключения: 2 энкодера → Zagotovka-CN12" width="220"></a><br><sub>Схема подключения: 2 энкодера → Zagotovka-CN12 · нажмите, чтобы увеличить</sub>
-
 ### Как пользоваться страницей "Таймеры/Timer" <a href="https://youtu.be/8pgqBO4cKdg"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/1268e322b1618adb77710be2fff14bf2/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+> **Старое видео (ранняя версия).** Веб-интерфейс, код и логика с тех пор сильно улучшились, но общая идея осталась прежней. Как будет время, запишу новое видео и обновлю ссылки.
+
 ### Как пользоваться страницей "OneWire" <a href="https://youtu.be/FTfkruXgUT0"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/11652a191dc348f2218f202b141a8c76/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+> **Старое видео (ранняя версия).** Веб-интерфейс, код и логика с тех пор сильно улучшились, но общая идея осталась прежней. Как будет время, запишу новое видео и обновлю ссылки.
 
 <a href="icons/ES_1wire.png"><img src="icons/ES_1wire.png" alt="Схема подключения: датчики 1-Wire → Zagotovka-CN12" width="220"></a><br><sub>Схема подключения: датчики 1-Wire → Zagotovka-CN12 · нажмите, чтобы увеличить</sub>
 
 ### Как пользоваться страницей "Безопасность/Security" <a href="https://youtu.be/N9od6Ji41jU"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/0043b0287f85fee9c82f10104955ec85/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
+> **Старое видео (ранняя версия).** Веб-интерфейс, код и логика с тех пор сильно улучшились, но общая идея осталась прежней. Как будет время, запишу новое видео и обновлю ссылки.
+
 <a href="icons/ES_Security.png"><img src="icons/ES_Security.png" alt="Схема подключения: охранная система → Zagotovka-CN12" width="220"></a><br><sub>Схема подключения: охранная система → Zagotovka-CN12 · нажмите, чтобы увеличить</sub>
 
 ### Как настроить "HTTPS" для удаленного управления из любой точки мира. <a href="https://youtu.be/w-ke9_BD0vk"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/9899433b2f574b507cda7e50bfcd342b/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+> **Старое видео (ранняя версия).** Веб-интерфейс, код и логика с тех пор сильно улучшились, но общая идея осталась прежней. Как будет время, запишу новое видео и обновлю ссылки.
+
 ### [Скачать 'CertGeneration.sh'](https://github.com/zagotovka/Zagotovka_M/raw/main/scripts/CertGeneration.sh) для генерации сертификатов (нажмите правой кнопкой мыши и выберите "Сохранить ссылку как").
 ### Опасный баг, который может привести к летальному исходу! <a href="https://youtu.be/F0R1ltD-ztE"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/1d4476ca90e75804371516bbc6726cdd/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 

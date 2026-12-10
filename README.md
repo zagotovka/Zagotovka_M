@@ -240,20 +240,26 @@ If you start the program outside the project folder, it downloads the bootloader
 
 <a href="icons/ES_Encoder.png"><img src="icons/ES_Encoder.png" alt="Wiring diagram: 2 rotary encoders → Zagotovka-CN12" width="220"></a><br><sub>Wiring diagram: 2 rotary encoders → Zagotovka-CN12 · click to enlarge</sub>
 
-### How to use the "Encoders" page (under development) <a href="https://youtu.be/mRENaW0x7i8"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/2289862620f6aff184af8c90487910ff/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
-
-<a href="icons/ES_Encoder.png"><img src="icons/ES_Encoder.png" alt="Wiring diagram: 2 rotary encoders → Zagotovka-CN12" width="220"></a><br><sub>Wiring diagram: 2 rotary encoders → Zagotovka-CN12 · click to enlarge</sub>
-
 ### How to use the "Timers" page <a href="https://youtu.be/8pgqBO4cKdg"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/1268e322b1618adb77710be2fff14bf2/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+> **Old video (in Russian, earlier version).** The web interface and logic have improved a lot since then, but the general idea is the same. A new video will replace it when time allows.
+
 ### How to use the "OneWire" page <a href="https://youtu.be/FTfkruXgUT0"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/11652a191dc348f2218f202b141a8c76/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+> **Old video (in Russian, earlier version).** The web interface and logic have improved a lot since then, but the general idea is the same. A new video will replace it when time allows.
 
 <a href="icons/ES_1wire.png"><img src="icons/ES_1wire.png" alt="Wiring diagram: 1-Wire sensors → Zagotovka-CN12" width="220"></a><br><sub>Wiring diagram: 1-Wire sensors → Zagotovka-CN12 · click to enlarge</sub>
 
 ### How to use the "Security" page <a href="https://youtu.be/N9od6Ji41jU"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/0043b0287f85fee9c82f10104955ec85/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
+> **Old video (in Russian, earlier version).** The web interface and logic have improved a lot since then, but the general idea is the same. A new video will replace it when time allows.
+
 <a href="icons/ES_Security.png"><img src="icons/ES_Security.png" alt="Wiring diagram: Security → Zagotovka-CN12" width="220"></a><br><sub>Wiring diagram: Security → Zagotovka-CN12 · click to enlarge</sub>
 
 ### How to set up "HTTPS" for remote management from anywhere in the world. <a href="https://youtu.be/w-ke9_BD0vk"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/9899433b2f574b507cda7e50bfcd342b/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+> **Old video (in Russian, earlier version).** The web interface and logic have improved a lot since then, but the general idea is the same. A new video will replace it when time allows.
+
 ### [Download 'CertGeneration.sh'](https://github.com/zagotovka/Zagotovka_M/raw/main/scripts/CertGeneration.sh) for certificate generation (right-click and select "Save link as").
 ### Dangerous bug that can lead to fatal consequences! <a href="https://youtu.be/F0R1ltD-ztE"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/1d4476ca90e75804371516bbc6726cdd/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
