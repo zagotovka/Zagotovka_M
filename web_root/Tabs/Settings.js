@@ -266,6 +266,158 @@ const HelpButton = ({ open, onToggle, isRu }) => html`
   </button>
 `;
 
+// ---------------------------------------------------------------------------
+// Дашборд Home Assistant из текущей конфигурации контроллера
+// ---------------------------------------------------------------------------
+// entity_id совпадают с теми, что публикует Core/Src/ha_discovery.c.
+// Тип сущности ШИМ: 'number' (HA_PWM_TYPE 0), 'light' (1) или 'fan' (2).
+const HA_PWM_DOMAIN = 'number';
+
+async function haGetJson(url) {
+  const r = await fetch(url, { cache: 'no-store' });
+  if (!r.ok) throw new Error(url + ': HTTP ' + r.status);
+  return r.json();
+}
+
+async function haGetButtons() {
+  const out = [];
+  let from = 0;
+  for (let guard = 0; guard < 100; guard++) {
+    const d = await haGetJson('/api/button/get?from=' + from + '&limit=40');
+    (d.buttons || []).forEach((b) => out.push(b));
+    if (d.next === undefined || d.next === null || d.next < 0) break;
+    from = d.next;
+  }
+  return out;
+}
+
+const haReal = (s) => !!s && s !== 'None';
+
+function haBuildDashboard(pins, ow, buttons, isRu) {
+  const T = isRu
+    ? { sw: 'Свет и выключатели', pwm: 'Яркость и мощность (ШИМ)', sens: 'Датчики', sec: 'Охрана',
+        ctl: 'Управление', btn: 'Кнопки', last: 'Последние нажатия',
+        kind: ['Клик', 'Двойной', 'Долгий'] }
+    : { sw: 'Lights and switches', pwm: 'Brightness and power (PWM)', sens: 'Sensors', sec: 'Security',
+        ctl: 'Control', btn: 'Buttons', last: 'Last presses',
+        kind: ['Click', 'Double', 'Long'] };
+  const byId = (a, b) => a.id - b.id;
+  const ents = (list) => ({ type: 'entities', show_header_toggle: false, state_color: true, entities: list });
+  const section = (title, icon, list) => ({
+    type: 'grid',
+    cards: [{ type: 'heading', heading: title, icon: icon }, ents(list)],
+  });
+
+  const pl = (pins || []).slice().sort(byId);
+  const sw = pl.filter((p) => p.type === 'SWITCH').map((p) => 'switch.zagotovka_sw' + p.id);
+  const pwm = pl.filter((p) => p.type === 'PWM').map((p) => HA_PWM_DOMAIN + '.zagotovka_pwm' + p.id);
+  const sec = pl.filter((p) => p.type === 'SECURITY').map((p) => 'event.zagotovka_sec' + p.id);
+
+  const sens = [];
+  ((ow && ow.pins) || []).slice().sort(byId).forEach((row) => {
+    if (!row.onoff) return;
+    if (row.typsensr === 1) {
+      (row.sensors || []).forEach((s) => {
+        if (s.s_number) sens.push('sensor.zagotovka_t' + String(s.s_number).toLowerCase());
+      });
+    } else if (row.typsensr === 2) {
+      sens.push('sensor.zagotovka_dht' + row.id + '_t');
+      sens.push('sensor.zagotovka_dht' + row.id + '_h');
+    }
+  });
+
+  const rows = [];
+  const last = [];
+  (buttons || []).slice().sort(byId).forEach((b) => {
+    const zigbee = b.ptype === undefined;      // у физических кнопок есть ptype, у Zigbee нет
+    if (zigbee && !b.onoff) return;
+    // Прошивка создаёт сущности только для заданных действий, поэтому
+    // не добавляем плитки для пустых sclick/dclick/lpress.
+    const tiles = ['s', 'd', 'l']
+      .map((k, n) => ({ k: k, n: n, act: [b.sclick, b.dclick, b.lpress][n] }))
+      .filter((x) => haReal(x.act))
+      .map((x) => {
+        const eid = 'button.zagotovka_bt' + b.id + '_' + x.k;
+        return {
+          type: 'tile', entity: eid, name: T.kind[x.n], hide_state: true,
+          tap_action: { action: 'perform-action', perform_action: 'button.press', target: { entity_id: eid } },
+        };
+      });
+    if (!tiles.length) return;
+    rows.push({ type: 'heading', heading: b.info || ('ID ' + b.id), heading_style: 'subtitle' });
+    rows.push({ type: 'grid', columns: 3, square: false, cards: tiles });
+    last.push('event.zagotovka_bt' + b.id);
+  });
+
+  const ctl = [];
+  if (sw.length) ctl.push(section(T.sw, 'mdi:light-switch', sw));
+  if (pwm.length) ctl.push(section(T.pwm, 'mdi:tune-variant', pwm));
+  if (sens.length) ctl.push(section(T.sens, 'mdi:thermometer', sens));
+  if (sec.length) ctl.push(section(T.sec, 'mdi:shield-home', sec));
+
+  const views = [];
+  if (ctl.length) {
+    views.push({ title: T.ctl, path: 'control', icon: 'mdi:home-automation',
+                 type: 'sections', max_columns: 3, sections: ctl });
+  }
+  const bsec = [];
+  if (rows.length) {
+    bsec.push({ type: 'grid', cards: [{ type: 'heading', heading: T.btn, icon: 'mdi:gesture-tap-button' }].concat(rows) });
+  }
+  if (last.length) bsec.push(section(T.last, 'mdi:history', last));
+  if (bsec.length) {
+    views.push({ title: T.btn, path: 'buttons', icon: 'mdi:gesture-tap-button',
+                 type: 'sections', max_columns: 3, sections: bsec });
+  }
+  if (!views.length) throw new Error('empty');
+  return { title: 'Zagotovka', views: views };
+}
+
+async function haDownloadDashboard(isRu) {
+  const res = await Promise.all([haGetJson('/api/pins'), haGetJson('/api/onewire/get'), haGetButtons()]);
+  const cfg = haBuildDashboard(res[0], res[1], res[2], isRu);
+  const blob = new Blob([JSON.stringify(cfg, null, 2)], { type: 'text/yaml' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'zagotovka_dashboard.yaml';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+// Кнопка "Скачать дашборд HA" рядом с кнопкой справки. На уровне модуля по той же причине, что HelpButton.
+const HaDashButton = ({ isRu }) => {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const onClick = (e) => {
+    lockToggle(e);
+    if (busy) return;
+    setBusy(true);
+    setMsg('');
+    haDownloadDashboard(isRu)
+      .catch((err) => {
+        setMsg(err && err.message === 'empty'
+          ? (isRu ? 'Нет устройств для дашборда' : 'No devices for the dashboard')
+          : (isRu ? 'Не удалось получить данные' : 'Could not load data'));
+      })
+      .finally(() => setBusy(false));
+  };
+  return html`
+    <div class="flex items-center gap-3">
+      ${msg ? html`<span class="text-sm font-semibold text-red-600">${msg}</span>` : ''}
+      <button
+        type="button"
+        disabled=${busy}
+        onClick=${onClick}
+        class="shrink-0 px-5 py-1.5 rounded-full text-sm font-bold text-white shadow transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer bg-gradient-to-r from-teal-400 to-cyan-500 hover:from-teal-500 hover:to-cyan-600"
+      >
+        ${isRu ? 'Скачать дашборд HA' : 'Download HA dashboard'}
+      </button>
+    </div>
+  `;
+};
+
 // Справка по блоку Coordinates & Astronomy (панель скрыта, пока не нажата кнопка).
 function CoordinatesHelp({ isRu }) {
   return isRu ? html`
@@ -2025,7 +2177,10 @@ function Settings({ }) {
                             <span>HA Discovery</span>
                             <${MyPolzunok} value=${settings.check_ha_disc} onChange=${(v) => handleChange('check_ha_disc', v)} />
                           </div>
-                          <${HelpButton} open=${haHelpOpen} onToggle=${() => setHaHelpOpen(v => !v)} isRu=${(settings.lang || 'ru') === 'ru'} />
+                          <div class="flex items-center gap-3">
+                            <${HaDashButton} isRu=${(settings.lang || 'ru') === 'ru'} />
+                            <${HelpButton} open=${haHelpOpen} onToggle=${() => setHaHelpOpen(v => !v)} isRu=${(settings.lang || 'ru') === 'ru'} />
+                          </div>
                         </div>
                       </th>
                     </tr>

@@ -300,8 +300,6 @@ This software is experimental and a work in progress. Under no circumstances sho
 
 ## Versioning and history
 
-## Versioning and history
-
 <details>
 
 <summary>Versioning system</summary>
@@ -376,3 +374,4 @@ This project uses semantic versioning. The version number follows the MAJOR.MINO
 | 3.4.1 | 18-11-2026 | Fixed: the Home Assistant reachability check no longer causes a "Login attempt failed" notification in HA every 15 seconds (it now requests `/manifest.json`); long Zigbee2MQTT action names (e.g. `color_temperature_move_stop`) are no longer truncated and their aliases match correctly. Web: link indicators (HA/Z2M/CD) got a light-theme glow and a better mobile layout; help blocks in Settings are collapsible. |
 | 3.4.2 | 19-11-2026 | Fixed: memory leaks (malformed EC key in TLS, stuck MQTT close) and the condition pool staying frozen after 48 expressions; Zigbee buttons and switches no longer fire several slots at once (full payload names are stored, one slot owns each payload, switches use the same matcher; relearn remotes that had duplicate words). Hardening: HTTP 411 for chunked bodies without Content-Length, startup checks for mutexes, queues, tasks and DTCM. Settings: help hidden by default in Coordinates & Astronomy, "Home Assistant" merged into "HA Discovery". |
 | 3.4.3 | 03-12-2026 | Empty PWM frequency (0) now means "no frequency" (output stays inactive, also after reboot); added "Reset pin" to the encoder/PWM modals; setting a pin to NONE now clears Encoder B and frequency; Zigbee remotes with separate on/off buttons keep both buttons. PWM pins saved with frequency 0 stay inactive until a frequency is set. |
+| 3.5.0 | 10-12-2026 | Added a "Download HA dashboard" button to the HA Discovery block in Settings: it builds a ready Home Assistant dashboard (switches, PWM, DS18B20/DHT22, security, button tiles titled from each button's info) in the browser from the current configuration, with no HACS and no manual entity lists. |
