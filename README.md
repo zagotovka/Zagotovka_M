@@ -59,7 +59,7 @@ Prefer no Zigbee2MQTT at all? **Hub mode** lets an SLZB-06p7U gateway connect di
 | **Three gestures per button** | Single click, double click and long press, each with its own action. Works for wired and Zigbee buttons. |
 | **Smart conditions** | Actions can have conditions, for example "do not turn on at night" (`6:1?R2&!R3`), with a shared library of 12 conditions. |
 | **Learns Zigbee devices** | Press a button or move a dimmer in learning mode and the controller works out what the device can do. |
-| **Home Assistant in one click** | MQTT Discovery publishes switches, PWM lights, DS18B20 and DHT22 sensors, button and security triggers. |
+| **Home Assistant in one click** | MQTT Discovery publishes switches, PWM channels, DS18B20 and DHT22 sensors, button and security triggers, and a ready [dashboard](#home-assistant-dashboard) is one button away. |
 | **Timers, PID, sensors** | Cron-like timers with sunrise and sunset, PID controller, PWM and encoders, 1-Wire sensors. |
 | **Control from anywhere** | Phone-friendly web interface, HTTPS, SMS and DTMF control through a GSM module, a Remote control page with everything on one screen. |
 | **Safe updates** | Dual-bank flash with OTA update from the browser; the bootloader checks the image and rolls back on error. |
@@ -90,7 +90,8 @@ This approach multiplies all resources (178, 267+ physical pins) and offers clea
 2. **Flash the firmware.** Follow [Download firmware and how to flash STM32](#download-firmware-and-how-to-flash-stm32). One program does the whole first flash for you.
 3. **Open the web interface** and go to **Global Settings**. Enter the address of your MQTT broker, Zigbee2MQTT and Home Assistant.
 4. **Add devices.** Pick a pin on the **Select pin(s)** page, choose its type (switch, button, Zigbee...) and link it to what it should control.
-5. **Watch the video guides** below for every page.
+5. **Get a Home Assistant dashboard** (optional): press **Download HA dashboard** in the HA Discovery block of **Settings** and follow [Home Assistant dashboard](#home-assistant-dashboard).
+6. **Watch the video guides** below for every page.
 
 Requirements for the integrations: in Zigbee2MQTT set `homeassistant: enabled: true` (the controller learns device names from it); Home Assistant 2025.10 or newer is needed for the predefined entity ids.
 
@@ -225,6 +226,70 @@ If you start the program outside the project folder, it downloads the bootloader
 - **Windows.** The WinUSB driver for ST-LINK is needed. Without it the program says `The debug probe could not be created`. Download "ST-LINK USB driver" ([STSW-LINK009](https://www.st.com/en/development-tools/stsw-link009.html)) from the official ST site, unpack the archive, run `stlink_winusb_install.bat` as administrator and plug the board in again. This is done once per computer.
 - **Windows, "Windows protected your PC".** The program is not signed yet, so SmartScreen warns about an unknown publisher. Click "More info", then "Run anyway". If Windows 11 instead shows "Smart App Control blocked an app" with only an "Okay" button, that protection cannot be bypassed for a single program: it lets an unsigned program run only if Microsoft's cloud service considers it safe. You can turn Smart App Control off in Windows Security (App & browser control, Smart App Control settings) for the time of flashing and turn it on again afterwards. On older Windows 11 builds the "On" option is unavailable after it was switched off; update Windows first, and if it is still unavailable, use the registry (command prompt as administrator, then restart the computer or run `CiTool.exe -r`): `reg add "HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy" /v VerifiedAndReputablePolicyState /t REG_DWORD /d 1 /f` turns it on, `/d 2` turns on evaluation mode, `/d 0` turns it off. This method is not offered in the Windows settings, so use it at your own risk.
 - **Linux.** If the program says that it does not see the ST-LINK, but on another computer everything works, then your user has no right to use the USB device. Install the package with the `udev` rules (Debian/Ubuntu: `sudo apt install stlink-tools`, Arch: `sudo pacman -S stlink`, Fedora: `sudo dnf install stlink`) and plug the board in again. macOS needs no driver.
+
+## Home Assistant dashboard
+
+The controller publishes its switches, PWM channels, temperature sensors, buttons and security triggers to Home Assistant through MQTT Discovery. To see them all on one screen you do not need HACS or hand-written entity lists: the web interface builds a ready dashboard from the current configuration of your controller.
+
+### Before you start
+
+1. The **MQTT** integration in Home Assistant is connected to the same broker as the controller.
+2. Home Assistant is version **2025.10 or newer** (the controller sends predefined entity ids).
+3. The **HA Discovery** switch is **On** on the **Settings** page of the controller.
+4. The device **Zagotovka - M** is visible in Home Assistant under **Settings - Devices & services - MQTT**.
+
+### Step 1. Download the dashboard from the controller
+
+Open the **Settings** page, find the **HA Discovery** block and press **Download HA dashboard**. The browser saves the file `zagotovka_dashboard.yaml`.
+
+<img src="icons/ha_discovery_download.png" alt="HA Discovery block with the Download HA dashboard button" width="450">
+
+- The dashboard is built from the configuration at the moment of pressing the button. Added a pin, a sensor or a button? Download the file again and replace the dashboard contents (Step 3).
+- The titles follow the interface language (Russian or English).
+- Button tiles are created only for the actions that are set (click, double click, long press), and are titled from the button's info field.
+
+### Step 2. Create an empty dashboard in Home Assistant
+
+1. Open **Settings - Dashboards** and press **Add dashboard**.
+2. Choose **New dashboard from scratch**, enter a title (for example `Zagotovka`) and press **Create**.
+3. Open the new dashboard from the sidebar.
+
+### Step 3. Paste the file
+
+1. Press the pencil icon in the top right corner.
+2. Open the three-dot menu and choose **Raw configuration editor**.
+3. Select all the text in the editor, delete it and paste the whole content of `zagotovka_dashboard.yaml`.
+4. Press **Save**, close the editor and press **Done**.
+
+Menu item names differ slightly between Home Assistant versions, but the path is always the same: edit the dashboard, then the raw configuration editor.
+
+The result is two tabs: **Control** (lights and switches, PWM, sensors, security) and **Buttons** (click, double click and long press tiles, and the last presses).
+
+### If the dashboard shows "Entity not found"
+
+The dashboard refers to fixed entity ids. If the controller was connected to Home Assistant earlier, with an older firmware or before Home Assistant 2025.10, some entities may already be registered there under other ids (for example `sensor.zagotovka_m_kuhnya`). Home Assistant keeps the id of an already registered entity and ignores the predefined one, so the dashboard cannot find it.
+
+To check, open the entity in Home Assistant, press the gear icon and look at the entity id. For a DS18B20 sensor it must look like `sensor.zagotovka_t28b63a75d0013c7b` (the lowercase serial number).
+
+How to fix it:
+
+1. Open **Settings - Devices & services - Devices**, open the device **Zagotovka - M**, press the three-dot menu and choose **Delete**. This removes its entities together with their history and with any manual renaming, so check your automations first.
+2. Ask the controller to publish everything again: open **Settings - Devices & services - MQTT**, press the three-dot menu and choose **Reload** (or restart Home Assistant, or reboot the controller). When Home Assistant reports that it is online, the controller sends all the configs again.
+3. The device **Zagotovka - M** appears again, now with the expected entity ids. Refresh the dashboard page.
+
+### Entity ids used by the dashboard
+
+| What | Entity id |
+|------|-----------|
+| Switch (pin ID) | `switch.zagotovka_sw<ID>` |
+| PWM channel | `number.zagotovka_pwm<ID>` |
+| DS18B20 temperature | `sensor.zagotovka_t<serial number in lowercase>` |
+| DHT22 temperature and humidity | `sensor.zagotovka_dht<ID>_t`, `sensor.zagotovka_dht<ID>_h` |
+| Button press (click / double / long) | `button.zagotovka_bt<ID>_s`, `_d`, `_l` |
+| Last button press | `event.zagotovka_bt<ID>` |
+| Security | `event.zagotovka_sec<ID>` |
+
+You can use these ids in your own dashboards, scenes and automations.
 
 ## Interface video guide.
 
