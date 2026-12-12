@@ -90,7 +90,7 @@ Zigbee2MQTT, MQTT-брокер и Home Assistant могут работать в�
 2. **Прошейте.** Следуйте разделу [Скачать прошивку и как прошить stm32](#скачать-прошивку-и-как-прошить-stm32). Первую прошивку целиком делает одна программа.
 3. **Откройте веб-интерфейс** и зайдите в **Global Settings**. Впишите адреса MQTT-брокера, Zigbee2MQTT и Home Assistant.
 4. **Добавьте устройства.** На странице **Select pin(s)** выберите пин, его тип (выключатель, кнопка, Zigbee...) и свяжите с тем, чем он должен управлять.
-5. **Получите дашборд Home Assistant** (по желанию): нажмите **Скачать дашборд HA** в блоке HA Discovery на странице **Settings** и следуйте разделу [Дашборд Home Assistant](#дашборд-home-assistant).
+5. **Получите дашборд Home Assistant** (по желанию): нажмите **Скачать дашборд HA** в блоке HA Discovery на странице **Settings** и следуйте разделу [Дашборд Home Assistant](#дашборд-home-assistant). Как автоматизировать передачу данных, показано в видеоинструкции [Передача данных в Home Assistant](#видео-передача-данных-в-home-assistant).
 6. **Посмотрите видеогид** ниже по каждой странице.
 
 Условия для интеграций: в Zigbee2MQTT включите `homeassistant: enabled: true` (из него контроллер узнаёт имена устройств); для заранее заданных entity id нужен Home Assistant 2025.10 или новее.
@@ -233,6 +233,10 @@ Zigbee2MQTT, MQTT-брокер и Home Assistant могут работать в�
 ## Дашборд Home Assistant
 
 Контроллер публикует в Home Assistant свои выключатели, каналы ШИМ, датчики температуры, кнопки и триггеры охраны через MQTT Discovery. Чтобы увидеть всё на одном экране, не нужны HACS и ручные списки сущностей: веб-интерфейс сам собирает готовый дашборд по текущей конфигурации контроллера.
+
+### Видео: передача данных в Home Assistant <a href="https://youtu.be/XBlPPXCEP1Y"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/d5ff965fed53c8ffa37b4a1d56d59133/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+Видеоинструкция по автоматизации «прокидывания» данных из Zagotovka-M в Home Assistant: как данные контроллера попадают в Home Assistant и как с ними работать.
 
 ### Что нужно заранее
 

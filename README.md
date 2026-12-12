@@ -90,7 +90,7 @@ This approach multiplies all resources (178, 267+ physical pins) and offers clea
 2. **Flash the firmware.** Follow [Download firmware and how to flash STM32](#download-firmware-and-how-to-flash-stm32). One program does the whole first flash for you.
 3. **Open the web interface** and go to **Global Settings**. Enter the address of your MQTT broker, Zigbee2MQTT and Home Assistant.
 4. **Add devices.** Pick a pin on the **Select pin(s)** page, choose its type (switch, button, Zigbee...) and link it to what it should control.
-5. **Get a Home Assistant dashboard** (optional): press **Download HA dashboard** in the HA Discovery block of **Settings** and follow [Home Assistant dashboard](#home-assistant-dashboard).
+5. **Get a Home Assistant dashboard** (optional): press **Download HA dashboard** in the HA Discovery block of **Settings** and follow [Home Assistant dashboard](#home-assistant-dashboard). The video guide [Forwarding data to Home Assistant](#video-forwarding-data-to-home-assistant) shows how to automate it.
 6. **Watch the video guides** below for every page.
 
 Requirements for the integrations: in Zigbee2MQTT set `homeassistant: enabled: true` (the controller learns device names from it); Home Assistant 2025.10 or newer is needed for the predefined entity ids.
@@ -230,6 +230,10 @@ If you start the program outside the project folder, it downloads the bootloader
 ## Home Assistant dashboard
 
 The controller publishes its switches, PWM channels, temperature sensors, buttons and security triggers to Home Assistant through MQTT Discovery. To see them all on one screen you do not need HACS or hand-written entity lists: the web interface builds a ready dashboard from the current configuration of your controller.
+
+### Video: forwarding data to Home Assistant <a href="https://youtu.be/XBlPPXCEP1Y"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/d5ff965fed53c8ffa37b4a1d56d59133/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+A video guide on automating the "forwarding" of data from Zagotovka-M to Home Assistant: how the controller's data gets into Home Assistant and how to use it there.
 
 ### Before you start
 
