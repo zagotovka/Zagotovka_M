@@ -87,7 +87,7 @@ This approach multiplies all resources (178, 267+ physical pins) and offers clea
 ## Quick start
 
 1. **Build or buy the board.** See [What to buy](#what-to-buy) and the wiring notes for electricians below.
-2. **Flash the firmware.** Follow [Download firmware and how to flash STM32](#download-firmware-and-how-to-flash-stm32). One program does the whole first flash for you.
+2. **Flash the firmware.** Follow [First flash, OTA firmware update and switching between banks](#firmware). One program does the whole first flash for you.
 3. **Open the web interface** and go to **Global Settings**. Enter the address of your MQTT broker, Zigbee2MQTT and Home Assistant.
 4. **Add devices.** Pick a pin on the **Select pin(s)** page, choose its type (switch, button, Zigbee...) and link it to what it should control.
 5. **Get a Home Assistant dashboard** (optional): press **Download HA dashboard** in the HA Discovery block of **Settings** and follow [Home Assistant dashboard](#home-assistant-dashboard). The video guide [Forwarding data to Home Assistant](#video-forwarding-data-to-home-assistant) shows how to automate it.
@@ -187,11 +187,23 @@ Wiring examples (click a picture to enlarge):
   </tr>
 </table>
 
-## [Download firmware](https://github.com/zagotovka/Zagotovka_M/releases/latest) and how to flash STM32? <a href="https://youtu.be/C4c-W71eqqY"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/55e08612c6f4ec527f6d10fa24ae89fb/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+<a id="firmware"></a>
 
-The project now uses a dual-bank (Bank A / Bank B) flash layout. For a first-time flash, download and program the Bank A image; Bank B is used for subsequent OTA updates. Both current firmware images are also available in the [Proshivka](https://github.com/zagotovka/Zagotovka_M/tree/main/Proshivka) folder.
+## First flash, OTA firmware update and switching between banks <a href="https://youtu.be/U6J6iVNDbac"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/627de51dbb90285f19c4a72822cfd823/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
-### First flash of a new board (Windows, macOS, Linux)
+The video shows in detail how to flash a new board (or an STM32 after a full erase), how to update the firmware from the web interface (OTA) and how to switch between banks.
+
+**[Download firmware](https://github.com/zagotovka/Zagotovka_M/releases/latest)**. Both current firmware images are also available in the [Proshivka](https://github.com/zagotovka/Zagotovka_M/tree/main/Proshivka) folder.
+
+The flash memory is split into two banks, **Bank A** and **Bank B**. The first flash writes the bootloader and the Bank A image. After that the firmware can be updated over the network: the new image goes into the inactive bank.
+
+| Situation | What to do |
+|---|---|
+| New board, or the STM32 has been fully erased | [First flash](#1-first-flash-windows-macos-linux) over USB |
+| The controller works and a new version is out | [OTA update](#2-ota-update-from-the-web-interface) |
+| You need the firmware stored in the other bank | [Switch banks](#3-switching-between-banks) |
+
+### 1. First flash (Windows, macOS, Linux)
 
 A brand-new STM32 chip has its memory set up in the "single" way. Zagotovka_M needs the "dual" way (it is called **Dual Bank**, the option `nDBANK = 0`). The firmware cannot change this by itself: when the memory mode changes, everything stored in the chip is destroyed, including the bootloader. So the mode is changed from the outside, **before** the firmware is written.
 
@@ -226,6 +238,28 @@ If you start the program outside the project folder, it downloads the bootloader
 - **Windows.** The WinUSB driver for ST-LINK is needed. Without it the program says `The debug probe could not be created`. Download "ST-LINK USB driver" ([STSW-LINK009](https://www.st.com/en/development-tools/stsw-link009.html)) from the official ST site, unpack the archive, run `stlink_winusb_install.bat` as administrator and plug the board in again. This is done once per computer.
 - **Windows, "Windows protected your PC".** The program is not signed yet, so SmartScreen warns about an unknown publisher. Click "More info", then "Run anyway". If Windows 11 instead shows "Smart App Control blocked an app" with only an "Okay" button, that protection cannot be bypassed for a single program: it lets an unsigned program run only if Microsoft's cloud service considers it safe. You can turn Smart App Control off in Windows Security (App & browser control, Smart App Control settings) for the time of flashing and turn it on again afterwards. On older Windows 11 builds the "On" option is unavailable after it was switched off; update Windows first, and if it is still unavailable, use the registry (command prompt as administrator, then restart the computer or run `CiTool.exe -r`): `reg add "HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy" /v VerifiedAndReputablePolicyState /t REG_DWORD /d 1 /f` turns it on, `/d 2` turns on evaluation mode, `/d 0` turns it off. This method is not offered in the Windows settings, so use it at your own risk.
 - **Linux.** If the program says that it does not see the ST-LINK, but on another computer everything works, then your user has no right to use the USB device. Install the package with the `udev` rules (Debian/Ubuntu: `sudo apt install stlink-tools`, Arch: `sudo pacman -S stlink`, Fedora: `sudo dnf install stlink`) and plug the board in again. macOS needs no driver.
+
+### 2. OTA update from the web interface
+
+No USB cable or programmer is needed.
+
+1. Open the **Firmware Update** page and look at **Active bank**.
+2. Download the `.bin` file for the **other** bank: if Bank B is active you need the Bank A image, and if Bank A is active you need the Bank B image.
+3. Press **Upload new firmware (.bin)** and select the file. Do not power the board off during the update.
+4. After the update the page returns to the login screen. Log in again.
+5. On the **Firmware Update** page check **Version**, **Active bank** and **Status** (it should be `Committed`).
+
+The bootloader checks the new image before its first start and rolls back to the previous firmware if the check fails.
+
+`flashed directly (not via OTA)` next to a bank means that its image was written with a programmer, so no version is shown for it. This is normal after the first flash.
+
+> Boards with firmware older than **3.3.0** cannot be updated over OTA because the flash layout has changed. Flash them with `make_first_flash` and enter the settings, TLS key/certificate and Telegram token again.
+
+### 3. Switching between banks
+
+On the **Firmware Update** page the **Bank control** block has a button that switches to the other bank: **Switch to Bank A** or **Switch to Bank B**. Use it to go back to the firmware stored there, for example the previous version. After switching, log in again and check **Active bank** and **Version**.
+
+The **Reboot device** button only restarts the controller.
 
 ## Home Assistant dashboard
 
