@@ -7880,8 +7880,8 @@ void handle_zigbee_learn_label(struct mg_connection *c, struct mg_http_message *
                     strncpy(trigger_click_types[trigger_count], "single", 7);
                 }
                 trigger_count++;
-                mg_free(tp);
             }
+            mg_free(tp);
         } else if (strcmp(role_str, "switch") == 0) {
             has_switch = 1;
             char *tp = mg_json_get_str(json, path_tp);
@@ -7900,8 +7900,8 @@ void handle_zigbee_learn_label(struct mg_connection *c, struct mg_http_message *
                 trigger_switch_value[trigger_count] = (int)mg_json_get_long(json, path_sv, -1);
 
                 trigger_count++;
-                mg_free(tp);
             }
+            mg_free(tp);
         } else if (strcmp(role_str, "ep") == 0) {
             has_ep = 1;
         }

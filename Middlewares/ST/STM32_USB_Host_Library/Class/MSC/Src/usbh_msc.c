@@ -206,6 +206,20 @@ static USBH_StatusTypeDef USBH_MSC_InterfaceInit(USBH_HandleTypeDef *phost)
   }
   else
   {
+    if (MSC_Handle->OutPipe != 0U)
+    {
+      (void)USBH_ClosePipe(phost, MSC_Handle->OutPipe);
+      (void)USBH_FreePipe(phost, MSC_Handle->OutPipe);
+      MSC_Handle->OutPipe = 0U;
+    }
+    if (MSC_Handle->InPipe != 0U)
+    {
+      (void)USBH_ClosePipe(phost, MSC_Handle->InPipe);
+      (void)USBH_FreePipe(phost, MSC_Handle->InPipe);
+      MSC_Handle->InPipe = 0U;
+    }
+    USBH_free(MSC_Handle);
+    phost->pActiveClass->pData = NULL;
     return USBH_NOT_SUPPORTED;
   }
 
@@ -217,6 +231,20 @@ static USBH_StatusTypeDef USBH_MSC_InterfaceInit(USBH_HandleTypeDef *phost)
   }
   else
   {
+    if (MSC_Handle->OutPipe != 0U)
+    {
+      (void)USBH_ClosePipe(phost, MSC_Handle->OutPipe);
+      (void)USBH_FreePipe(phost, MSC_Handle->OutPipe);
+      MSC_Handle->OutPipe = 0U;
+    }
+    if (MSC_Handle->InPipe != 0U)
+    {
+      (void)USBH_ClosePipe(phost, MSC_Handle->InPipe);
+      (void)USBH_FreePipe(phost, MSC_Handle->InPipe);
+      MSC_Handle->InPipe = 0U;
+    }
+    USBH_free(MSC_Handle);
+    phost->pActiveClass->pData = NULL;
     return USBH_NOT_SUPPORTED;
   }
 
