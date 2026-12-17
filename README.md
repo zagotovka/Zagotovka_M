@@ -19,10 +19,35 @@
 </div>
 
 > **Experimental software.** Do not use it in critical systems. Use at your own risk (full legal text at the bottom of this page).
+>
+> **Electrical safety.** This project can control mains-powered loads. Read the [Safety](#safety) section before connecting anything.
+
+## Contents
+
+- [What is it?](#what-is-it)
+- [How it works](#how-it-works)
+- [Safety](#safety)
+- [Terms in plain language](#terms-in-plain-language)
+- [Quick start](#quick-start)
+- [What to buy](#what-to-buy)
+- [Adapter boards and Gerber files](#adapter-boards-and-gerber-files)
+- [Information for electricians](#information-for-electricians)
+- [First flash, OTA update and switching between banks](#firmware)
+- [Home Assistant dashboard](#home-assistant-dashboard)
+- [Interface video guide](#interface-video-guide)
+- [FAQ and troubleshooting](#faq-and-troubleshooting)
+- [For developers](#for-developers)
+- [License and feedback](#license-and-feedback)
+- [Versioning and history](#versioning-and-history)
 
 ## What is it?
 
-Zagotovka-M is firmware for a **NUCLEO-F767ZI** board that turns it into a smart home controller. The project fits both **wired automation** and systems built **entirely on wireless Zigbee devices**.
+Zagotovka-M is firmware for a **NUCLEO-F767ZI** board that turns it into a smart home controller. The project fits **wired automation**, systems built **entirely on wireless Zigbee devices**, and **combined setups** where wired and wireless devices work together in one system.
+
+In practice a controller consists of two parts:
+
+- a ready-made **NUCLEO-F767ZI** development board (the "brain" with Ethernet, USB and ST-LINK programmer on board);
+- one **adapter board** (a simple custom PCB, see [Adapter boards and Gerber files](#adapter-boards-and-gerber-files)) to which switches, buttons, relays and sensors are connected.
 
 In the wired setup you can connect up to **89 physical pins** for wall switches, buttons, relays, PWM dimmers, encoders and temperature sensors. In the wireless scenario **200 virtual slots** are available for Zigbee devices: lamps, buttons, sensors, relays and other peripherals.
 
@@ -38,7 +63,7 @@ Everything is set up in a browser. No code, no YAML, no compiling.
 
 The wired part works on its own, with no network services at all. For the wireless part the controller talks to the outside world through a single standard channel: **MQTT**. That is why it fits into almost any setup:
 
-- **Zigbee gateway or coordinator.** Any model that Zigbee2MQTT supports (SLZB, USB sticks, Ethernet, Wi-Fi or serial adapters). Zagotovka-M does not care which one you have.
+- **Zigbee gateway or coordinator.** Any coordinator that Zigbee2MQTT supports (USB stick, Ethernet, Wi-Fi or serial adapter). Zagotovka-M does not care which brand you use.
 - **Zigbee2MQTT.** Installed on a separate machine: Orange Pi, Raspberry Pi, Docker, NAS, or next to Home Assistant. The controller learns the capabilities of every device from Zigbee2MQTT by itself.
 - **Home Assistant.** Installed anywhere on your network. The controller publishes its switches, lights, sensors and buttons through [MQTT Discovery](https://github.com/zagotovka/Zagotovka_M/commit/71c61772975126c5fee4b2aa127eb2abeac606f2), and they appear in Home Assistant without any manual setup.
 
@@ -49,94 +74,117 @@ Zigbee2MQTT, the MQTT broker and Home Assistant can all run together on one sing
 <!-- GIF 2: Global Settings page - typing the broker address, indicators HA / Z2M turn green -->
 <!-- <img src="icons/gif_settings.gif" alt="Global Settings" width="800"> -->
 
-Prefer no Zigbee2MQTT at all? **Hub mode** lets an SLZB-06p7U gateway connect directly to the built-in MQTT broker of the controller.
+Prefer no Zigbee2MQTT at all? **Hub mode** is a separate mode in which a Zigbee gateway connects directly to the controller's built-in MQTT broker. It implements the MQTT protocol used by SLZB gateways running SLZB-OS and is currently verified with the SLZB-06p7U. This is not a generic gateway protocol: with any other coordinator, use the Zigbee2MQTT mode described above.
 
-## Why you will like it
+### Switching the Zigbee mode
 
-| | |
+The mode is selected in the web interface: open **Global Settings**, use the toggle in the **Zigbee2MQTT** block header and press **Save changes**.
+
+| Toggle | `zb_mode` | Mode | What it does |
+|---|---|---|---|
+| **On** | `1` | Zigbee2MQTT | Universal mode: works with any coordinator supported by Zigbee2MQTT through an MQTT broker. Use it with a USB stick or any other coordinator that does not run SLZB-OS. |
+| **Off** | `0` | Hub | A gateway running SLZB-OS connects directly to the controller's built-in MQTT broker, with no Zigbee2MQTT. |
+
+> **Planned:** for now Hub mode is tied to the SLZB-OS protocol. In the near future the author plans to rework the code so that `zb_mode = 0` is not locked to a specific gateway.
+
+New controllers start in Hub mode (the toggle is Off). You can change the mode at any time without reflashing. Developers building from source can change the default in `Core/Inc/setings.h` (`#define ZB_MODE 0`), but on a flashed controller the value is stored in `settings.ini` and changed from the web interface.
+
+### Three ways to build your system
+
+| Scenario | What you need | What is optional |
+|---|---|---|
+| **Wired only** | NUCLEO-F767ZI + adapter board + power supply + Ethernet cable (only for setup and control from a browser) | Home Assistant, MQTT, Zigbee2MQTT |
+| **Wired + Zigbee via Zigbee2MQTT** | The same controller + Zigbee coordinator + MQTT broker + Zigbee2MQTT on a computer (Orange Pi, Raspberry Pi, NAS or Docker) | Home Assistant |
+| **Wireless with Hub mode** | The same controller + a Zigbee gateway with compatible firmware (see Hub mode below) connected to the controller's built-in MQTT broker | Separate Zigbee2MQTT server, Home Assistant |
+
+You can start with the wired-only setup and add Zigbee or Home Assistant later: the controller does not need to be reflashed.
+
+## Safety
+
+- **Mains voltage is dangerous.** 230/400 V can kill. Wiring of mains circuits, relays, fuses, earthing and enclosures must be done by a qualified electrician and must follow local electrical codes.
+- The microcontroller works with **low voltage (3.3 V logic)**. Never connect mains voltage directly to NUCLEO pins. Use certified relays or solid-state relay modules, a fuse and a proper enclosure; keep mains and low-voltage wiring separated.
+- Use the power supply and DC-DC converter with the voltage and current ratings required by your board and relays. Do not power the controller from an unknown or unstabilised source.
+- The software is **experimental** and is provided "AS IS" without warranty. Do not use it in life-safety, medical, fire, security or other critical systems. See the full [legal text](#license-and-feedback).
+- Watch the author's video about a [dangerous bug that can have fatal consequences](#interface-video-guide) before controlling power loads; it explains the risk and what to check.
+
+## Terms in plain language
+
+| Term | What it means here |
 |---|---|
-| **Wired + Zigbee in one list** | Physical pins and Zigbee devices are shown on the same pages and linked with a simple action such as `6:2` (toggle device 6). |
-| **Three gestures per button** | Single click, double click and long press, each with its own action. Works for wired and Zigbee buttons. |
-| **Smart conditions** | Actions can have conditions, for example "do not turn on at night" (`6:1?R2&!R3`), with a shared library of 12 conditions. |
-| **Learns Zigbee devices** | Press a button or move a dimmer in learning mode and the controller works out what the device can do. |
-| **Home Assistant in one click** | MQTT Discovery publishes switches, PWM channels, DS18B20 and DHT22 sensors, button and security triggers, and a ready [dashboard](#home-assistant-dashboard) is one button away. |
-| **Timers, PID, sensors** | Cron-like timers with sunrise and sunset, PID controller, PWM and encoders, 1-Wire sensors. |
-| **Control from anywhere** | Phone-friendly web interface, HTTPS, SMS and DTMF control through a GSM module, a Remote control page with everything on one screen. |
-| **Safe updates** | Dual-bank flash with OTA update from the browser; the bootloader checks the image and rolls back on error. |
-
-<!-- GIF 3: wall switch click -> Zigbee lamp turns on; button double click -> scenario -->
-<!-- <img src="icons/gif_scenario.gif" alt="Scenario" width="800"> -->
-
-## Why not ESP32 / ESPHome?
-
-Zagotovka-M is built so that one controller serves the whole house: in the wired setup that is 89 physical pins (24 of them with hardware PWM), and in the wireless one 200 Zigbee device slots in the same system. An ESP32 has far fewer usable GPIOs, so for the wired part you would have to split the system into several nodes or add port expanders. The controller connects over Ethernet and does not use Wi-Fi at all, because the goal is reliability. All the logic (pin links, timers, conditions, PID, encoders) is configured in the browser and takes effect immediately, with no YAML and no reflashing. In ESPHome the configuration is compiled into the firmware, so every change to a scenario means a rebuild. The wired part works on its own, without Home Assistant or any cloud. The firmware still includes an MQTT broker, HTTPS, SMS and DTMF control through a GSM module, and network updates with a dual-bank flash and rollback on error. The STM32F767, with 2 MB of flash and 512 KB of RAM, fits these tasks better. Ethernet, USB and a debugger already come on the ready-made NUCLEO-F767ZI board, so all that is left is to add simple adapter boards (Gerber files are provided below).
-
-None of this means ESP32 is worse. For standalone Wi-Fi nodes ESPHome is still an excellent choice, and such devices connect to Zagotovka-M easily through MQTT.
-
-## Scaling to large homes
-
-A single board provides 89 physical pins (24 with hardware PWM) and 200 virtual Zigbee slots, which easily covers an apartment or a medium-sized house. For larger properties (multi-story houses, garages, workshops, or outdoor areas), the system scales horizontally by adding two, three, or more Zagotovka-M controllers.
-
-This approach multiplies all resources (178, 267+ physical pins) and offers clear engineering advantages over traditional fieldbus expansion systems (RS-485, CAN, Tree):
-
-* **No single point of failure.** In traditional setups, if the central PLC fails, the entire house goes down. With a dedicated controller per floor or building, an issue on one node does not affect the rest of the system.
-* **Lower cabling costs.** You do not need to run hundreds of meters of cable from every floor and outbuilding into one massive main panel. Each controller sits in its local distribution box, and nodes connect to each other over a single Ethernet cable.
-* **Direct MQTT communication.** Multiple controllers link together via a shared MQTT broker (either built into one of the boards or external). A wall button on the first floor can directly toggle a relay on the second floor or in the garage with zero cloud or Home Assistant dependency.
-* **Full node autonomy.** Every controller keeps its own local logic, timers, PID loops, and optional GSM backup module.
+| **NUCLEO-F767ZI** | A ready-made STMicroelectronics board with an STM32F767 microcontroller, Ethernet, USB and a built-in ST-LINK programmer. |
+| **Adapter board** | A small custom PCB (Zagotovka, Zagotovka-CN11, CN12, Zagotovka-10) that connects field wiring to the NUCLEO board. |
+| **Pin / GPIO** | A low-voltage input or output line of the controller. Physical pins are numbered 1–89 in the web interface; Zigbee slots continue from 90 to 289. |
+| **PWM** | Pulse-width modulation, used for smooth dimming or fan speed control. In the Russian interface it is called ШИМ. |
+| **Encoder** | A rotary control (for example a volume knob) that can also be used to dim a light. |
+| **1-Wire / OneWire** | A bus for digital sensors such as DS18B20 temperature probes. |
+| **MQTT / MQTT broker** | A message broker: a small server through which devices exchange data. Home Assistant, Zigbee2MQTT and the controller all connect to it. |
+| **Zigbee2MQTT (Z2M)** | A program that talks to a Zigbee coordinator and turns Zigbee devices into MQTT messages. |
+| **Coordinator / gateway** | A Zigbee radio adapter (for example a network gateway or a USB dongle) that communicates with Zigbee lamps, buttons and sensors. |
+| **Home Assistant (HA)** | A popular open-source smart home platform. Optional: the wired part of Zagotovka-M works without it. |
+| **MQTT Discovery / entity id** | A standard way for Home Assistant to create devices automatically. An entity id is the name Home Assistant gives to a switch or sensor, e.g. `switch.zagotovka_sw6`. |
+| **Firmware, flashing, OTA** | Firmware is the program inside the controller. Flashing means writing it to the board. OTA is updating it over the network from the web interface. |
+| **Bootloader, Bank A / Bank B** | The bootloader starts the firmware. Flash memory is split into two banks, so a new firmware can be written to the inactive bank and the old one kept for rollback. |
+| **ST-LINK** | The programmer built into the NUCLEO board, connected to a computer over USB for the first flash. |
 
 ## Quick start
 
-1. **Build or buy the board.** See [What to buy](#what-to-buy) and the wiring notes for electricians below.
-2. **Flash the firmware.** Follow [First flash, OTA firmware update and switching between banks](#firmware). One program does the whole first flash for you.
-3. **Open the web interface** and go to **Global Settings**. Enter the address of your MQTT broker, Zigbee2MQTT and Home Assistant.
-4. **Add devices.** Pick a pin on the **Select pin(s)** page, choose its type (switch, button, Zigbee...) and link it to what it should control.
-5. **Get a Home Assistant dashboard** (optional): press **Download HA dashboard** in the HA Discovery block of **Settings** and follow [Home Assistant dashboard](#home-assistant-dashboard). The video guide [Forwarding data to Home Assistant](#video-forwarding-data-to-home-assistant) shows how to automate it.
-6. **Watch the video guides** below for every page.
+1. **Prepare the hardware.** Buy a NUCLEO-F767ZI and order/make one adapter board (see [What to buy](#what-to-buy) and [Adapter boards and Gerber files](#adapter-boards-and-gerber-files)). Solder the connectors as shown in the assembly video.
+2. **Flash the firmware.** Follow [First flash, OTA update and switching between banks](#firmware). On a new board the program `make_first_flash` does the whole first flash in one run.
+3. **Connect the controller.** Connect the NUCLEO board to your router with an Ethernet cable and apply power. By default the controller gets an IP address from your router via DHCP.
+4. **Open the web interface.** Find the controller's IP address in your router's list of DHCP clients (or with a network scanner) and open `http://<controller-ip>:8000` in a modern browser. The default login is `admin` and the default password is `12345678` — change them in **Settings** right away. If HTTPS is enabled later, use `https://<controller-ip>:8443`.
+5. **Configure the basics.** On the **Global Settings** page choose the interface language, time zone and network settings. For the wired-only setup no MQTT server is required. For Zigbee and Home Assistant enter the addresses of your MQTT broker, Zigbee2MQTT and Home Assistant here.
+6. **Add devices.** Open the **Select pin(s)** page, choose a physical pin (or a Zigbee slot), select its type (switch, button, PWM, Zigbee, sensor...) and link it to what it should control. Changes take effect immediately, with no recompiling.
+7. **Get a Home Assistant dashboard** (optional): press **Download HA dashboard** in the HA Discovery block of **Settings** and follow [Home Assistant dashboard](#home-assistant-dashboard).
+8. **Watch the video guides** below for every page.
 
 Requirements for the integrations: in Zigbee2MQTT set `homeassistant: enabled: true` (the controller learns device names from it); Home Assistant 2025.10 or newer is needed for the predefined entity ids.
 
----
+## What to buy
 
-### Information for electricians: <a href="https://youtu.be/dl3f8Jo28ps"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/a7eb1218174d5f78254775de943bdcde/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
-The wiring scheme using junction boxes is NOT suitable for this project!
+### Basic kit
 
-<p float="left">
-  <a href="/icons/provoda_OLD.png" target="_blank">
-    <img src="/icons/provoda_OLD.png" alt="provoda_OLD" width="200" />
-  </a>
-  <a href="/icons/OLD_sxema.png" target="_blank">
-    <img src="/icons/OLD_sxema.png" alt="OLD_sxema" width="200" />
-  </a>
-</p>
+The list below matches the author's assembly. The exact set depends on the adapter board version and what you plan to connect — check the assembly video and the board's BOM before ordering. Quantities matter: some items are sold in packs that are enough for several boards.
 
-### Direct wiring is required:
-From each point (outlet, switch, ceiling lamp, etc.) directly to the electrical panel!
+1. [<img src="icons/1.png" width="100">](https://aliexpress.ru/wholesale?SearchText=NUCLEO-F767ZI&g=y&page=1) **NUCLEO-F767ZI** — the main controller board (one per controller).
+2. [<img src="icons/3.png" width="100">](https://aliexpress.ru/wholesale?SearchText=Jumper+cap+2.54&g=y&page=1) **Jumper cap 2.54 mm** — for the board's configuration jumpers.
+3. [<img src="icons/4.png" width="100">](https://aliexpress.ru/wholesale?SearchText=10pcs+2.54MM+pitch+MALE+SOCKET+straight+idc+box+headers+&g=y&page=1) **20P and 5P 2.54 mm connectors** — for connecting wiring and the GSM module.
+4. [<img src="icons/5.png" width="100">](https://aliexpress.ru/wholesale?SearchText=10+%D1%88%D1%82.+2%252C54+%D0%BC%D0%BC+80+Pin+%D1%88%D0%B0%D0%B3+%D1%88%D1%82%D1%8B%D1%80%D0%B5%D0%B2%D0%BE%D0%B9+%D0%B4%D0%B2%D1%83%D1%85%D1%80%D1%8F%D0%B4%D0%BD%D1%8B%D0%B9&g=y&page=1) **2 pcs. 2.54 mm 80-pin male dual-row headers** — to connect the adapter board to the NUCLEO.
+5. [<img src="icons/6.png" width="100">](https://aliexpress.ru/wholesale?SearchText=%D0%9A%D0%BB%D0%B5%D0%BC%D0%BC%D0%BD%D0%B0%D1%8F+%D0%BA%D0%BE%D0%BB%D0%BE%D0%B4%D0%BA%D0%B0+KF301-+2+P&g=y&page=1) **Terminal block KF301-2P** — screw terminals for field wires.
+6. [<img src="icons/7.png" width="100">](https://aliexpress.ru/item/1005008062387765.html) **Dual-row connector FC-6P and FC-20P 2.54 mm** — board connectors.
+7. [<img src="icons/8.png" width="100">](https://aliexpress.ru/wholesale?SearchText=%D0%9F%D0%BB%D0%BE%D1%81%D0%BA%D0%B8%D0%B9+%D0%BB%D0%B5%D0%BD%D1%82%D0%BE%D1%87%D0%BD%D1%8B%D0%B9+%D0%BA%D0%B0%D0%B1%D0%B5%D0%BB%D1%8C+%D0%B4%D0%BB%D1%8F+IDC+2%252C0+%D0%BC%D0%BC+FC+&g=y&page=1) **Flat ribbon cable for IDC FC connector 2.54 mm, 40P and 12P** — connects boards/connectors.
+8. [<img src="icons/9.png" width="100">](https://aliexpress.ru/wholesale?SearchText=resistor&g=y&page=1) **Resistors 2.2K (90 pcs.) and 10K (90 pcs.)** — pull-up/pull-down resistors for inputs and sensors.
+9. [<img src="icons/10.png" width="100">](https://aliexpress.ru/wholesale?SearchText=%D0%9A%D0%B0%D0%B1%D0%B5%D0%BB%D1%8C-%D0%BF%D0%B5%D1%80%D0%B5%D1%85%D0%BE%D0%B4%D0%BD%D0%B8%D0%BA+%D1%81+Micro+USB+%D0%BD%D0%B0+OTG&g=y&page=1) **Micro USB 5-pin male to USB adapter cable** — for the USB OTG port.
+10. [<img src="icons/11.png" width="100">](https://aliexpress.ru/wholesale?SearchText=DC-DC+Buck+Converter+4.5V-16V+9V+12V+to+5V+3.3V+Step-down+Power+Voltage+Regulator+Module+Efficiency+98%25&g=y&page=1) **DC-DC buck converter** — steps the supply voltage down to the logic voltage.
+11. [<img src="icons/19.png" width="100"><img src="icons/20.png" width="100">](https://aliexpress.ru/wholesale?SearchText=%D0%A2%D0%B2%D0%B5%D1%80%D0%B4%D0%BE%D1%82%D0%B5%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9+%D1%80%D0%B5%D0%BB%D0%B5%D0%B9%D0%BD%D1%8B%D0%B9+%D0%BC%D0%BE%D0%B4%D1%83%D0%BB%D1%8C&g=y&page=1) **Solid-state relay module** — for switching loads; choose the type and current rating for your load.
+12. [<img src="icons/21.png" width="100">](https://aliexpress.ru/wholesale?SearchText=2.54mm+Double+Row+Straight+Female+2-40P&g=y&page=1) **Dual-row female connector** — mates with the pin headers.
 
-<p float="left">
-<a href="/icons/provoda_NEW.png" target="_blank">
-  <img src="/icons/provoda_NEW.png" alt="Image" width="200" />
-</a>
-<a href="/icons/New_sxema.png" target="_blank">
-    <img src="/icons/New_sxema.png" alt="New_sxema" width="200" />
-  </a>
-</p>
+You will also need a **power supply** suitable for your adapter board and relays (the DC-DC converter above accepts 4.5–16 V input; check the board schematic/video), an **Ethernet cable**, and basic tools for soldering and assembly. A USB cable and the ST-LINK connector are used only for the first flash.
 
-## What to buy:
-1. [<img src="icons/1.png" width="100">](https://aliexpress.ru/wholesale?SearchText=NUCLEO-F767ZI&g=y&page=1) NUCLEO-F767ZI
-2. [<img src="icons/2.png" width="100">](https://aliexpress.ru/wholesale?SearchText=GSM+Module+SIM800L&g=y&page=1) GSM Module SIM800L
-3. [<img src="icons/3.png" width="100">](https://aliexpress.ru/wholesale?SearchText=Jumper+cap+2.54&g=y&page=1) Jumper cap 2.54
-4. [<img src="icons/4.png" width="100">](https://aliexpress.ru/wholesale?SearchText=10pcs+2.54MM+pitch+MALE+SOCKET+straight+idc+box+headers+&g=y&page=1) 20P and 5P 2.54mm
-5. [<img src="icons/5.png" width="100">](https://aliexpress.ru/wholesale?SearchText=10+%D1%88%D1%82.+2%252C54+%D0%BC%D0%BC+80+Pin+%D1%88%D0%B0%D0%B3+%D1%88%D1%82%D1%8B%D1%80%D0%B5%D0%B2%D0%BE%D0%B9+%D0%B4%D0%B2%D1%83%D1%85%D1%80%D1%8F%D0%B4%D0%BD%D1%8B%D0%B9&g=y&page=1) 2 pcs. 2.54mm 80 Pin male dual-row header
-6. [<img src="icons/6.png" width="100">](https://aliexpress.ru/wholesale?SearchText=%D0%9A%D0%BB%D0%B5%D0%BC%D0%BC%D0%BD%D0%B0%D1%8F+%D0%BA%D0%BE%D0%BB%D0%BE%D0%B4%D0%BA%D0%B0+KF301-+2+P&g=y&page=1) Terminal block KF301-2P
-7. [<img src="icons/7.png" width="100">](https://aliexpress.ru/item/1005008062387765.html) Dual-row connector FC-6P and FC-20P 2.54mm
-8. [<img src="icons/8.png" width="100">](https://aliexpress.ru/wholesale?SearchText=%D0%9F%D0%BB%D0%BE%D1%81%D0%BA%D0%B8%D0%B9+%D0%BB%D0%B5%D0%BD%D1%82%D0%BE%D1%87%D0%BD%D1%8B%D0%B9+%D0%BA%D0%B0%D0%B1%D0%B5%D0%BB%D1%8C+%D0%B4%D0%BB%D1%8F+IDC+2%252C0+%D0%BC%D0%BC+FC+&g=y&page=1) Flat ribbon cable for IDC FC connector 2.54mm 40P and 12P
-9. [<img src="icons/9.png" width="100">](https://aliexpress.ru/wholesale?SearchText=resistor&g=y&page=1) Resistors 2.2K 90pcs. and 10K 90pcs.
-10. [<img src="icons/10.png" width="100">](https://aliexpress.ru/wholesale?SearchText=%D0%9A%D0%B0%D0%B1%D0%B5%D0%BB%D1%8C-%D0%BF%D0%B5%D1%80%D0%B5%D1%85%D0%BE%D0%B4%D0%BD%D0%B8%D0%BA+%D1%81+Micro+USB+%D0%BD%D0%B0+OTG&g=y&page=1) Micro USB 5Pin male to USB adapter cable
-11. [<img src="icons/11.png" width="100">](https://aliexpress.ru/wholesale?SearchText=DC-DC+Buck+Converter+4.5V-16V+9V+12V+to+5V+3.3V+Step-down+Power+Voltage+Regulator+Module+Efficiency+98%25&g=y&page=1) DC-DC converter
-12. [<img src="icons/19.png" width="100"><img src="icons/20.png" width="100">](https://aliexpress.ru/wholesale?SearchText=%D0%A2%D0%B2%D0%B5%D1%80%D0%B4%D0%BE%D1%82%D0%B5%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9+%D1%80%D0%B5%D0%BB%D0%B5%D0%B9%D0%BD%D1%8B%D0%B9+%D0%BC%D0%BE%D0%B4%D1%83%D0%BB%D1%8C&g=y&page=1) Solid-state relay module
-13. [<img src="icons/21.png" width="100">](https://aliexpress.ru/wholesale?SearchText=2.54mm+Double+Row+Straight+Female+2-40P&g=y&page=1) Dual-row female connector
+### Optional extras
+
+1. [<img src="icons/2.png" width="100">](https://aliexpress.ru/wholesale?SearchText=GSM+Module+SIM800L&g=y&page=1) **GSM module SIM800L** — optional SMS/DTMF control and backup notifications.
+2. [<img src="icons/12.png" width="100">](https://aliexpress.ru/wholesale?SearchText=%D0%AD%D0%BD%D0%BA%D0%BE%D0%B4%D0%B5%D1%80&g=y&page=1) **Encoder** — rotary control for dimming or other actions.
+3. [<img src="icons/13.png" width="100">](https://aliexpress.ru/wholesale?SearchText=%D0%9F%D1%80%D0%BE%D0%B2%D0%BE%D0%B4%D0%BD%D0%BE%D0%B9+%D0%BC%D0%B0%D0%B3%D0%BD%D0%B8%D1%82%D0%BD%D1%8B%D0%B9+%D0%B4%D0%B2%D0%B5%D1%80%D0%BD%D0%BE%D0%B9%2C+%D0%BE%D0%BA%D0%BE%D0%BD%D0%BD%D1%8B%D0%B9+%D0%BA%D0%BE%D0%BD%D1%82%D0%B0%D0%BA%D1%82%D0%BD%D1%8B%D0%B9+%D0%B3%D0%B5%D1%80%D0%BA%D0%BE%D0%BD&g=y&page=1) **Reed switch** — door/window security sensor.
+4. [<img src="icons/14.png" width="100">](https://aliexpress.ru/wholesale?SearchText=ds18b20&g=y&page=1) **DS18B20** — 1-Wire temperature sensor.
+5. [<img src="icons/15.png" width="100">](https://aliexpress.ru/wholesale?SearchText=dht22&g=y&page=1) **DHT22** — temperature and humidity sensor.
+6. [<img src="icons/16.png" width="100">](https://aliexpress.ru/wholesale?SearchText=TTP223&g=y&page=1) **TTP223** — capacitive touch button module.
+7. [<img src="icons/18.png" width="100">](https://aliexpress.ru/wholesale?SearchText=%D0%9A%D0%B0%D0%B1%D0%B5%D0%BB%D1%8C+Dupont+Line+%D0%B4%D0%BB%D1%8F+Arduino&g=y&page=1) **Dupont/jumper wires** — for quick prototyping and sensor connections.
+
+> 💡 AliExpress links are given for convenience and may be regional. You can buy the same standard parts from any electronics supplier; for international orders use your local store or a global marketplace and search by the part name.
+
+## Adapter boards and Gerber files
+
+The author provides several adapter board versions. They differ in connector layout and supported peripherals; the wiring examples in this README use **Zagotovka-CN12**. Before ordering, watch the board video and choose the version that matches your plans. If you are unsure which one you need, ask in [GitHub Issues](https://github.com/zagotovka/Zagotovka_M/issues).
+
+<a id="gerber"></a>
+
 ### Gerber files: <a href="https://youtu.be/3tv2-pYXrjg"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/private/9b2cea71a3b7a72765657751a905738c/?p=SsnMQCw9kL5LmihFU1ot_Q"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+> **Old video (in Russian, earlier version).** The web interface and logic have improved a lot since then, but the general idea is the same. A new video will replace it when time allows.
+
 Each board has two **different** things: **① Gerber** — the files you send to a factory to have the board made, **② Video** — how to install and solder the components onto it.
+
+The "Get Gerber" link opens the board in the EasyEDA editor. To download production files, use the editor menu **File → Export → Gerber** (in EasyEDA Pro the menu path may be slightly different). Send the resulting Gerber archive to a PCB manufacturer, then buy and solder the components from the list above.
 
 > 💡 Links open in the same tab (GitHub does not allow anything else). To keep this project page open, hold `Ctrl` (`Cmd` on Mac) while clicking, or use the middle mouse button.
 
@@ -147,15 +195,9 @@ Each board has two **different** things: **① Gerber** — the files you send t
 | **Zagotovka-CN12** | <a href="https://easyeda.com/editor#id=\|7e31c289e9f742a2acfa7db54bbde58a\|30d6a426a32f425b8c8ff5ba5bdb792b">📥 Get Gerber</a> | <a href="https://youtu.be/EYjwThbyG20"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="20" height="20" style="vertical-align: middle"> YouTube</a> &nbsp;·&nbsp; <a href="https://rutube.ru/video/68b67927d1ecbc2c59c420301e0df0ce"><img src="/icons/Rutube.png" alt="Rutube" width="44" height="22" style="vertical-align: middle"></a> |
 | **Zagotovka-10** | <a href="https://easyeda.com/editor#id=\|125ff34d97324d308c97b01793449de7\|1bc69b35cc6d419080bf3461774739e3">📥 Get Gerber</a> | <a href="https://youtu.be/vI82CgbMa5M"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="20" height="20" style="vertical-align: middle"> YouTube</a> &nbsp;·&nbsp; <a href="https://rutube.ru/video/6a8b91108d6502bd6332cc448e748996"><img src="/icons/Rutube.png" alt="Rutube" width="44" height="22" style="vertical-align: middle"></a> |
 
-## Optional purchases:
-15. [<img src="icons/12.png" width="100">](https://aliexpress.ru/wholesale?SearchText=%D0%AD%D0%BD%D0%BA%D0%BE%D0%B4%D0%B5%D1%80&g=y&page=1) Encoder
-16. [<img src="icons/13.png" width="100">](https://aliexpress.ru/wholesale?SearchText=%D0%9F%D1%80%D0%BE%D0%B2%D0%BE%D0%B4%D0%BD%D0%BE%D0%B9+%D0%BC%D0%B0%D0%B3%D0%BD%D0%B8%D1%82%D0%BD%D1%8B%D0%B9+%D0%B4%D0%B2%D0%B5%D1%80%D0%BD%D0%BE%D0%B9%2C+%D0%BE%D0%BA%D0%BE%D0%BD%D0%BD%D1%8B%D0%B9+%D0%BA%D0%BE%D0%BD%D1%82%D0%B0%D0%BA%D1%82%D0%BD%D1%8B%D0%B9+%D0%B3%D0%B5%D1%80%D0%BA%D0%BE%D0%BD&g=y&page=1) Reed switch
-17. [<img src="icons/14.png" width="100">](https://aliexpress.ru/wholesale?SearchText=ds18b20&g=y&page=1) DS18B20
-18. [<img src="icons/15.png" width="100">](https://aliexpress.ru/wholesale?SearchText=dht22&g=y&page=1) DHT22
-19. [<img src="icons/16.png" width="100">](https://aliexpress.ru/wholesale?SearchText=TTP223&g=y&page=1) TTP223
-20. [<img src="icons/18.png" width="100">](https://aliexpress.ru/wholesale?SearchText=%D0%9A%D0%B0%D0%B1%D0%B5%D0%BB%D1%8C+Dupont+Line+%D0%B4%D0%BB%D1%8F+Arduino&g=y&page=1) Arduino jumper wires
+**Where to order PCB manufacturing (Russian forum thread):** [discussion on community.alexgyver.ru](https://community.alexgyver.ru/threads/resheno-u-kogo-zakazyvat-pechatnye-platy-vo-vremja-dejstvija-sankcij.6818/page-9).
 
-### Assembly and connection. <a href="https://youtu.be/0MEFwOGv__A"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/b01398d510e53b7798d8fa7cf06d6fbc/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+### Assembly and connection <a href="https://youtu.be/sVl37ufr6b0"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/53e2d9baa9089a44879859d835399c4b/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
 Wiring examples (click a picture to enlarge):
 
@@ -187,9 +229,42 @@ Wiring examples (click a picture to enlarge):
   </tr>
 </table>
 
+## Information for electricians
+
+<a id="electricians"></a>
+
+### Information for electricians: <a href="https://youtu.be/dl3f8Jo28ps"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/a7eb1218174d5f78254775de943bdcde/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+> **Old video (in Russian, earlier version).** The web interface and logic have improved a lot since then, but the general idea is the same. A new video will replace it when time allows.
+
+**A wiring scheme with junction boxes is NOT suitable for the wired part of this project!** The controller needs direct access to every line, so all cables must go from each point to the electrical panel ("star" topology). A daisy-chain through junction boxes does not allow individual control and diagnostics. If your house is already wired this way, the wired part of Zagotovka-M cannot be used with it — but the controller can still be used for wireless Zigbee automation only.
+
+<p float="left">
+  <a href="/icons/provoda_OLD.png" target="_blank">
+    <img src="/icons/provoda_OLD.png" alt="Wrong wiring: cables connected through junction boxes" width="200" />
+  </a>
+  <a href="/icons/OLD_sxema.png" target="_blank">
+    <img src="/icons/OLD_sxema.png" alt="Wrong topology: junction boxes" width="200" />
+  </a>
+</p>
+<sub>❌ Not suitable for the wired part: daisy-chain wiring through junction boxes (only Zigbee automation is available in this case).</sub>
+
+### Direct wiring is required for the wired part:
+From each point (outlet, switch, ceiling lamp, etc.) directly to the electrical panel!
+
+<p float="left">
+<a href="/icons/provoda_NEW.png" target="_blank">
+  <img src="/icons/provoda_NEW.png" alt="Correct wiring: every cable goes directly to the electrical panel" width="200" />
+</a>
+<a href="/icons/New_sxema.png" target="_blank">
+    <img src="/icons/New_sxema.png" alt="Correct topology: star wiring to one panel" width="200" />
+  </a>
+</p>
+<sub>✅ Correct: every point has its own cable going directly to the panel.</sub>
+
 <a id="firmware"></a>
 
-## First flash, OTA firmware update and switching between banks <a href="https://youtu.be/U6J6iVNDbac"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/627de51dbb90285f19c4a72822cfd823/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+## First flash, OTA update and switching between banks <a href="https://youtu.be/U6J6iVNDbac"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/627de51dbb90285f19c4a72822cfd823/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
 The video shows in detail how to flash a new board (or an STM32 after a full erase), how to update the firmware from the web interface (OTA) and how to switch between banks.
 
@@ -207,7 +282,7 @@ The flash memory is split into two banks, **Bank A** and **Bank B**. The first f
 
 A brand-new STM32 chip has its memory set up in the "single" way. Zagotovka_M needs the "dual" way (it is called **Dual Bank**, the option `nDBANK = 0`). The firmware cannot change this by itself: when the memory mode changes, everything stored in the chip is destroyed, including the bootloader. So the mode is changed from the outside, **before** the firmware is written.
 
-You do not have to do it by hand. The program `make_first_flash` does everything in one run:
+You do not have to do it by hand. The program `make_first_flash` does everything in one run. It is a standalone program in the `Proshivka/First_flash` folder; neither Python nor STM32CubeProgrammer is needed for the prebuilt versions.
 
 1. It takes the bootloader and the newest Bank A firmware from this repository on GitHub (the version is read from the `VERSION` file), or from the project folder if it finds one next to the program, and builds one file `Zagotovka_FIRST_FLASH_<version>.bin` (the bootloader + the Bank A firmware).
 2. It asks the chip which memory mode it has.
@@ -239,12 +314,14 @@ If you start the program outside the project folder, it downloads the bootloader
 - **Windows, "Windows protected your PC".** The program is not signed yet, so SmartScreen warns about an unknown publisher. Click "More info", then "Run anyway". If Windows 11 instead shows "Smart App Control blocked an app" with only an "Okay" button, that protection cannot be bypassed for a single program: it lets an unsigned program run only if Microsoft's cloud service considers it safe. You can turn Smart App Control off in Windows Security (App & browser control, Smart App Control settings) for the time of flashing and turn it on again afterwards. On older Windows 11 builds the "On" option is unavailable after it was switched off; update Windows first, and if it is still unavailable, use the registry (command prompt as administrator, then restart the computer or run `CiTool.exe -r`): `reg add "HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy" /v VerifiedAndReputablePolicyState /t REG_DWORD /d 1 /f` turns it on, `/d 2` turns on evaluation mode, `/d 0` turns it off. This method is not offered in the Windows settings, so use it at your own risk.
 - **Linux.** If the program says that it does not see the ST-LINK, but on another computer everything works, then your user has no right to use the USB device. Install the package with the `udev` rules (Debian/Ubuntu: `sudo apt install stlink-tools`, Arch: `sudo pacman -S stlink`, Fedora: `sudo dnf install stlink`) and plug the board in again. macOS needs no driver.
 
+After flashing, connect Ethernet and power and follow steps 3–6 of the [Quick start](#quick-start).
+
 ### 2. OTA update from the web interface
 
 No USB cable or programmer is needed.
 
 1. Open the **Firmware Update** page and look at **Active bank**.
-2. Download the `.bin` file for the **other** bank: if Bank B is active you need the Bank A image, and if Bank A is active you need the Bank B image.
+2. Download the `.bin` file for the **other** bank: if Bank B is active you need the Bank A image, and if Bank A is active you need the Bank B image. Both files are in the [Proshivka](https://github.com/zagotovka/Zagotovka_M/tree/main/Proshivka) folder or in the release assets.
 3. Press **Upload new firmware (.bin)** and select the file. Do not power the board off during the update.
 4. After the update the page returns to the login screen. Log in again.
 5. On the **Firmware Update** page check **Version**, **Active bank** and **Status** (it should be `Committed`).
@@ -253,7 +330,7 @@ The bootloader checks the new image before its first start and rolls back to the
 
 `flashed directly (not via OTA)` next to a bank means that its image was written with a programmer, so no version is shown for it. This is normal after the first flash.
 
-> Boards with firmware older than **3.3.0** cannot be updated over OTA because the flash layout has changed. Flash them with `make_first_flash` and enter the settings, TLS key/certificate and Telegram token again.
+> Boards with firmware older than **3.3.0** cannot be updated to 3.3.0 or newer over OTA because the flash layout has changed. Flash them with `make_first_flash` and enter the settings, TLS key/certificate and Telegram token again. Boards already running 3.3.0 or newer can use OTA normally.
 
 ### 3. Switching between banks
 
@@ -263,7 +340,7 @@ The **Reboot device** button only restarts the controller.
 
 ## Home Assistant dashboard
 
-The controller publishes its switches, PWM channels, temperature sensors, buttons and security triggers to Home Assistant through MQTT Discovery. To see them all on one screen you do not need HACS or hand-written entity lists: the web interface builds a ready dashboard from the current configuration of your controller.
+The controller publishes its switches, PWM channels, temperature sensors, buttons and security triggers to Home Assistant through MQTT Discovery. To see them all on one screen you do not need HACS or hand-written entity lists: the web interface builds a ready dashboard from the current configuration of your controller. A more detailed description is in [`scripts/HOME_ASSISTANT.md`](scripts/HOME_ASSISTANT.md) (in Russian).
 
 ### Video: forwarding data to Home Assistant <a href="https://youtu.be/XBlPPXCEP1Y"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/d5ff965fed53c8ffa37b4a1d56d59133/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
@@ -331,15 +408,23 @@ You can use these ids in your own dashboards, scenes and automations.
 
 ## Interface video guide.
 
+Each page of the web interface has a video demonstration. The headings are linked to YouTube and Rutube.
+
 ### How to use the "Switches" page <a href="https://youtu.be/c15h3zleP9g"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/ac0cd8bc598ae492c84d5c126dd97a39/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+Configuring wall switches: pin type, links and actions.
 
 <a href="icons/ES_Switch.png"><img src="icons/ES_Switch.png" alt="Wiring diagram: 2-gang wall switch → Zagotovka-CN12" width="220"></a><br><sub>Wiring diagram: 2-gang wall switch → Zagotovka-CN12 · click to enlarge</sub>
 
 ### How to use the "Buttons" page <a href="https://youtu.be/f8DAfwnuwFo"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/43ae50a700eccce80f62fbece67d43bc/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
+Buttons and their gestures: single click, double click and long press.
+
 <a href="icons/ES_Button.png"><img src="icons/ES_Button.png" alt="Wiring diagram: button → Zagotovka-CN12" width="220"></a><br><sub>Wiring diagram: button → Zagotovka-CN12 · click to enlarge</sub>
 
 ### Guide to using the PWM and Encoders page <a href="https://youtu.be/srdu4TXgf0Y"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/7450d85995bfb8fcca32b55c95d941bd/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+PWM dimming, dimmer polarity, encoder inputs and Zigbee dimmer binding.
 
 <a href="icons/ES_Encoder.png"><img src="icons/ES_Encoder.png" alt="Wiring diagram: 2 rotary encoders → Zagotovka-CN12" width="220"></a><br><sub>Wiring diagram: 2 rotary encoders → Zagotovka-CN12 · click to enlarge</sub>
 
@@ -347,9 +432,13 @@ You can use these ids in your own dashboards, scenes and automations.
 
 > **Old video (in Russian, earlier version).** The web interface and logic have improved a lot since then, but the general idea is the same. A new video will replace it when time allows.
 
+Cron-like timers, sunrise/sunset and scheduled actions.
+
 ### How to use the "OneWire" page <a href="https://youtu.be/FTfkruXgUT0"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/11652a191dc348f2218f202b141a8c76/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
 > **Old video (in Russian, earlier version).** The web interface and logic have improved a lot since then, but the general idea is the same. A new video will replace it when time allows.
+
+Connecting and configuring 1-Wire temperature sensors (DS18B20).
 
 <a href="icons/ES_1wire.png"><img src="icons/ES_1wire.png" alt="Wiring diagram: 1-Wire sensors → Zagotovka-CN12" width="220"></a><br><sub>Wiring diagram: 1-Wire sensors → Zagotovka-CN12 · click to enlarge</sub>
 
@@ -357,36 +446,84 @@ You can use these ids in your own dashboards, scenes and automations.
 
 > **Old video (in Russian, earlier version).** The web interface and logic have improved a lot since then, but the general idea is the same. A new video will replace it when time allows.
 
+Security inputs, reed switches and alarm events.
+
 <a href="icons/ES_Security.png"><img src="icons/ES_Security.png" alt="Wiring diagram: Security → Zagotovka-CN12" width="220"></a><br><sub>Wiring diagram: Security → Zagotovka-CN12 · click to enlarge</sub>
 
-### How to set up "HTTPS" for remote management from anywhere in the world. <a href="https://youtu.be/w-ke9_BD0vk"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/9899433b2f574b507cda7e50bfcd342b/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+### How to set up "HTTPS" for remote management from anywhere in the world <a href="https://youtu.be/w-ke9_BD0vk"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/9899433b2f574b507cda7e50bfcd342b/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
 
 > **Old video (in Russian, earlier version).** The web interface and logic have improved a lot since then, but the general idea is the same. A new video will replace it when time allows.
 
+HTTPS encrypts the connection to the controller (port `8443`). The video shows how to create a certificate and enable HTTPS in the settings. The certificate files are usually generated on a computer with OpenSSL.
+
 ### [Download 'CertGeneration.sh'](https://github.com/zagotovka/Zagotovka_M/raw/main/scripts/CertGeneration.sh) for certificate generation (right-click and select "Save link as").
+
+A helper script for generating a self-signed certificate. Run it on a Linux/macOS machine with OpenSSL installed, then upload the generated certificate and key in the controller's HTTPS settings as shown in the HTTPS video.
+
 ### Dangerous bug that can lead to fatal consequences! <a href="https://youtu.be/F0R1ltD-ztE"><img src="/icons/icons8-youtube-48.png" alt="YouTube" width="24" height="24" style="vertical-align: middle"></a>&nbsp;&nbsp;<a href="https://rutube.ru/video/1d4476ca90e75804371516bbc6726cdd/"><img src="/icons/Rutube.png" alt="Rutube" width="50" height="26" style="vertical-align: middle"></a>
+
+A video about an important safety issue that can have fatal consequences. Watch it before using the controller to control power circuits; the video explains the conditions and protective measures.
+
+## FAQ and troubleshooting
+
+**Do I need MQTT, Zigbee2MQTT and Home Assistant for the wired setup?**
+No. The wired part works autonomously. You only need a network connection to open the web interface; MQTT, Zigbee2MQTT and Home Assistant can be added later.
+
+**I flashed the board but cannot find the web interface.**
+Check that the Ethernet cable is connected to the router and the board is powered. Look for the controller's IP address in the router's DHCP client list (by default DHCP is enabled). Then open `http://<controller-ip>:8000`. If the router has several subnets or VLANs, make sure your computer is on the same network.
+
+**What is the default login and password?**
+Login `admin`, password `12345678`. Change the password in **Settings** immediately after the first login, especially if the controller is reachable from other devices.
+
+**The board is not detected by `make_first_flash`.**
+Check the USB cable and the ST-LINK connector. On Windows install the ST-LINK WinUSB driver; on Linux install `stlink-tools`/udev rules as described in [First flash](#1-first-flash-windows-macos-linux).
+
+**A Zigbee device is visible in Zigbee2MQTT but has no name or cannot be learned.**
+Check that Zigbee2MQTT has `homeassistant: enabled: true`, and that the broker address, Zigbee2MQTT address and coordinator are set in **Global Settings**. The controller learns device capabilities from Zigbee2MQTT automatically.
+
+**The Home Assistant dashboard says "Entity not found".**
+Follow [If the dashboard shows "Entity not found"](#if-the-dashboard-shows-entity-not-found).
+
+**An OTA update does not start or says the image is for the wrong bank.**
+The controller expects the image for the currently inactive bank (the other bank). Download the matching Bank A or Bank B `.bin` file from [Proshivka](https://github.com/zagotovka/Zagotovka_M/tree/main/Proshivka) or the release page, and make sure the board is running 3.3.0 or newer (older firmware must be reflashed with `make_first_flash`).
+
+**Where can I ask a question or report a bug?**
+Open an issue on [GitHub](https://github.com/zagotovka/Zagotovka_M/issues) and include the firmware version, board version, what you did and what happened. For Russian-speaking users there is also the [PCB ordering forum thread](https://community.alexgyver.ru/threads/resheno-u-kogo-zakazyvat-pechatnye-platy-vo-vremja-dejstvija-sankcij.6818/page-9) and the author's project page.
 
 ## For developers
 
 ### Information for frontend developers
-Everything you need is in the "web_root" folder. [go to web_root](https://github.com/zagotovka/Zagotovka_M/tree/main/web_root)
+
+Everything you need is in the `web_root` folder. [go to web_root](https://github.com/zagotovka/Zagotovka_M/tree/main/web_root)
+
 To install and run the web interface with Vite (Debian):
+
 ```bash
+cd web_root
 sudo apt update
 sudo apt install nodejs npm
-npm init -y
-rm -rf node_modules
 npm install
-npm install preact-router
-npm install history
 npm run start
 ```
 
+For a production build run `npm run build` in the same folder. The project already has `package.json` and `package-lock.json`; there is no need to run `npm init` or delete `node_modules` on a clean checkout.
+
 ### Information for backend developers
+
 - STM32CubeIDE Version: 1.15.1
 - FREERTOS Version: V10.2.1 CMSIS_V2
 - Mongoose Version: 7.21
 
+The firmware consists of the main application (`Bank_A` / `Bank_B` build configurations) and the bootloader (`Bootloader`). Open the project in STM32CubeIDE, import the corresponding build configuration and build/flash it with the ST-LINK programmer. The `Bank_A`/`Bank_B` images and the first-flash program are built from the same sources; see `scripts/make_first_flash.py` and the `Proshivka` folder for packaging details.
+
+## License and feedback
+
+The project is licensed under **GPL-2.0-only or commercial** (SPDX: `GPL-2.0-only or commercial`). See the full [disclaimer and license text](#license-and-feedback) below; for commercial licensing contact the author via [GitHub](https://github.com/zagotovka/Zagotovka_M/issues).
+
+- Project page: [github.com/zagotovka/Zagotovka_M](https://github.com/zagotovka/Zagotovka_M)
+- Issues and suggestions: [GitHub Issues](https://github.com/zagotovka/Zagotovka_M/issues)
+- Firmware releases: [Releases](https://github.com/zagotovka/Zagotovka_M/releases/latest)
+- Additional Home Assistant notes (in Russian): [`scripts/HOME_ASSISTANT.md`](scripts/HOME_ASSISTANT.md)
 
 <details>
 <summary>Disclaimer (legal text)</summary>
@@ -430,6 +567,11 @@ This project uses semantic versioning. The version number follows the MAJOR.MINO
 </details>
 
 ### Version history
+
+
+
+<details>
+<summary>Full version history</summary>
 
 | Version | Date       | Description               |
 |---------|------------|---------------------------|
@@ -478,3 +620,6 @@ This project uses semantic versioning. The version number follows the MAJOR.MINO
 | 3.4.2 | 19-11-2026 | Fixed: memory leaks (malformed EC key in TLS, stuck MQTT close) and the condition pool staying frozen after 48 expressions; Zigbee buttons and switches no longer fire several slots at once (full payload names are stored, one slot owns each payload, switches use the same matcher; relearn remotes that had duplicate words). Hardening: HTTP 411 for chunked bodies without Content-Length, startup checks for mutexes, queues, tasks and DTCM. Settings: help hidden by default in Coordinates & Astronomy, "Home Assistant" merged into "HA Discovery". |
 | 3.4.3 | 03-12-2026 | Empty PWM frequency (0) now means "no frequency" (output stays inactive, also after reboot); added "Reset pin" to the encoder/PWM modals; setting a pin to NONE now clears Encoder B and frequency; Zigbee remotes with separate on/off buttons keep both buttons. PWM pins saved with frequency 0 stay inactive until a frequency is set. |
 | 3.5.0 | 10-12-2026 | Added a "Download HA dashboard" button to the HA Discovery block in Settings: it builds a ready Home Assistant dashboard (switches, PWM, DS18B20/DHT22, security, button tiles titled from each button's info) in the browser from the current configuration, with no HACS and no manual entity lists. |
+
+</details>
+
