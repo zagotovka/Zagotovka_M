@@ -3971,7 +3971,8 @@ void SetLastState(void) {
 #define PONR_ZB_DELAY_GW_MS 2000u   /* пауза после подключения шлюза к встроенному брокеру
                                      * (нужна, чтобы шлюз успел подписаться на cmd) */
 #define PONR_ZB_FALLBACK_MS 60000u  /* если шлюз не опознан по system_control, но какой-то
-                                     * клиент к брокеру подключён - применяем после этого времени */
+                                     * клиент к брокеру подключён - применяем через это время
+                                     * ПОСЛЕ ПОЯВЛЕНИЯ клиента (не от старта МК) */
 #define PONR_ZB_BATCH      8       /* слотов за один шаг (шаг - раз в секунду) */
 #define PONR_ZB_TRACK_MS   8000u   /* пауза перед отслеживанием state Zigbee */
 
@@ -4144,9 +4145,24 @@ void ponr_poll(void) {
     static bool s_zb_logged_wait = false;
     static bool s_zb_logged_apply = false;
     bool ext_link = mqtt_connected_reported;
+    /* Запасной вариант (шлюз не опознан по system_control, но клиент подключён):
+     * считаем PONR_ZB_FALLBACK_MS от момента, когда клиенты ПОЯВИЛИСЬ, а не от
+     * старта МК. Иначе после первой минуты аптайма любой клиент сразу считался
+     * шлюзом, не дожидаясь, пока шлюз успеет подписаться на system_control. */
+    static bool     s_zb_clients_present = false;  /* отдельный флаг: 0 - допустимый тик */
+    static uint32_t s_zb_clients_since    = 0;
+    uint8_t ncl = (SetSettings.check_mqtt_srv == 1) ? mqtt_server_clients_cached() : 0;
+    if (ncl == 0) {
+      s_zb_clients_present = false;
+      s_zb_clients_since   = 0;
+    } else if (!s_zb_clients_present) {
+      s_zb_clients_present = true;
+      s_zb_clients_since   = now;   /* даже если now == 0; разность корректна при переполнении тика */
+    }
+    bool fb_link = s_zb_clients_present &&
+                   (uint32_t)(now - s_zb_clients_since) >= PONR_ZB_FALLBACK_MS;
     bool gw_link  = (SetSettings.check_mqtt_srv == 1) &&
-                    (mqtt_server_slzb_connected_cached() ||
-                     (mqtt_server_clients_cached() > 0 && now > PONR_ZB_FALLBACK_MS));
+                    (mqtt_server_slzb_connected_cached() || fb_link);
     uint32_t zb_delay = ext_link ? PONR_ZB_DELAY_MS : PONR_ZB_DELAY_GW_MS;
 
     if (!(ext_link || gw_link)) {

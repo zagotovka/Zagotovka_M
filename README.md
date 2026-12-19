@@ -76,26 +76,66 @@ Zigbee2MQTT, the MQTT broker and Home Assistant can all run together on one sing
 
 Prefer no Zigbee2MQTT at all? **Hub mode** is a separate mode in which a Zigbee gateway connects directly to the controller's built-in MQTT broker. It implements the MQTT protocol used by SLZB gateways running SLZB-OS and is currently verified with the SLZB-06p7U. This is not a generic gateway protocol: with any other coordinator, use the Zigbee2MQTT mode described above.
 
+> **The operating mode of the Zigbee coordinator depends on `zb_mode`:**
+> - **`zb_mode = 0` — Zigbee2MQTT is off.** The coordinator/gateway must work in **Hub mode** and connect directly to the controller's built-in MQTT broker.
+> - **`zb_mode = 1` — Zigbee2MQTT is on.** The controller works through **Zigbee2MQTT**, and the coordinator must work as a **Zigbee2MQTT adapter (Zigbee coordinator mode)**.
+>
+> You can change `zb_mode` on the **Global Settings** page: use the toggle in the **Zigbee2MQTT** block header and press **Save changes**.
+
 ### Switching the Zigbee mode
 
-The mode is selected in the web interface: open **Global Settings**, use the toggle in the **Zigbee2MQTT** block header and press **Save changes**.
+To switch the mode, open the controller's web interface, go to **Global Settings**, toggle the switch in the **Zigbee2MQTT** block header, and press **Save changes**.
 
-| Toggle | `zb_mode` | Mode | What it does |
-|---|---|---|---|
-| **On** | `1` | Zigbee2MQTT | Universal mode: works with any coordinator supported by Zigbee2MQTT through an MQTT broker. Use it with a USB stick or any other coordinator that does not run SLZB-OS. |
-| **Off** | `0` | Hub | A gateway running SLZB-OS connects directly to the controller's built-in MQTT broker, with no Zigbee2MQTT. |
+| Toggle | `zb_mode` | Controller mode | Coordinator / gateway requirement | Zigbee2MQTT |
+|---|---|---|---|---|
+| **Off** | `0` | Hub | A gateway running compatible SLZB-OS firmware (currently verified: SLZB-06p7U) connects directly to the controller's built-in MQTT broker. | Not used |
+| **On** | `1` | Zigbee2MQTT | Any coordinator supported by Zigbee2MQTT as an adapter (USB stick, Ethernet, Wi-Fi or serial adapter). | Runs on a separate computer alongside the MQTT broker (and optionally Home Assistant) |
 
-> **Planned:** for now Hub mode is tied to the SLZB-OS protocol. In the near future the author plans to rework the code so that `zb_mode = 0` is not locked to a specific gateway.
+> **Some coordinators support both modes — Hub and Zigbee2MQTT adapter.** Such dual-mode models usually cost a little more, but they do not guarantee full Zigbee device support. In Hub mode, compared with a full Zigbee2MQTT server and its device converter library, some devices, device modes or MQTT messages may be unsupported or processed incorrectly — the author's SLZB-06p7U in Hub mode is an example of these limitations. Check support for your specific devices and required features before buying.
+
+> **IMPORTANT: re-pair Zigbee devices after changing the coordinator mode.** If a coordinator previously worked in Hub mode and is then switched to Zigbee2MQTT adapter (Zigbee coordinator) mode — or vice versa, from Zigbee2MQTT adapter mode to Hub mode — all Zigbee devices must be paired/reconnected again, even if they still show as connected. Do not assume a device works just because it is displayed as connected: reset it and pair it again in the new mode.
 
 New controllers start in Hub mode (the toggle is Off). You can change the mode at any time without reflashing. Developers building from source can change the default in `Core/Inc/setings.h` (`#define ZB_MODE 0`), but on a flashed controller the value is stored in `settings.ini` and changed from the web interface.
 
+### Hub mode: `zb_mode = 0` (toggle Off)
+
+The Zigbee gateway connects directly to the controller's built-in MQTT broker. Zigbee2MQTT, an external MQTT broker and a separate single-board computer are not required.
+
+**Pros**
+- Minimum hardware: NUCLEO-F767ZI + adapter board + a compatible Hub-mode gateway. No Orange Pi/Raspberry Pi, no Zigbee2MQTT server and no external MQTT broker.
+- Best fit for autonomous systems such as a greenhouse, garage, country house or a small wired + wireless setup where Home Assistant dashboards and cloud integrations are not needed.
+- Fewer services to install, update and monitor; all control and configuration are in the controller's web interface.
+- Wired and wireless devices still work together, and automations run on the controller.
+
+**Cons**
+- Limited gateway choice: currently Hub mode implements the SLZB-OS gateway protocol, verified with the SLZB-06p7U. It is not a universal protocol for arbitrary coordinators.
+- The Zigbee2MQTT ecosystem (its device converters, integrations and updates) is not used; the Zigbee capabilities are determined by Hub mode and the gateway's firmware.
+- If you later switch to `zb_mode = 1`, you will need a coordinator that works as a Zigbee2MQTT adapter and a separate computer for Zigbee2MQTT and the MQTT broker.
+
+### Zigbee2MQTT mode: `zb_mode = 1` (toggle On)
+
+Zigbee2MQTT runs on a separate computer, talks to the coordinator and exchanges MQTT messages with the controller. This is the universal mode for any coordinator supported by Zigbee2MQTT and the natural choice for a full smart home with Home Assistant.
+
+**Pros**
+- Any coordinator supported by Zigbee2MQTT works as an adapter: USB stick, Ethernet, Wi-Fi or serial adapter.
+- Full Zigbee2MQTT ecosystem: device converters, Home Assistant integration, dashboards and numerous third-party integrations.
+- Easily combined with wired automation in a full-home system; Zigbee2MQTT, the MQTT broker and Home Assistant can run on one single-board computer (Orange Pi 3, Raspberry Pi, NAS or Docker).
+- Flexible placement of services and future expansion.
+
+**Cons**
+- You need a separate always-on computer/server for Zigbee2MQTT and the MQTT broker (plus Home Assistant if required).
+- More components to configure, update and monitor: coordinator, Zigbee2MQTT, broker, Home Assistant and the network between them.
+- Higher total cost, power consumption and complexity than Hub mode.
+
+> **Which coordinator should I buy?** It depends on the chosen `zb_mode`: Hub mode needs a compatible SLZB-OS gateway, while Zigbee2MQTT mode needs a coordinator supported by Zigbee2MQTT as an adapter. See the examples in [What to buy](#what-to-buy).
+
 ### Three ways to build your system
 
-| Scenario | What you need | What is optional |
-|---|---|---|
-| **Wired only** | NUCLEO-F767ZI + adapter board + power supply + Ethernet cable (only for setup and control from a browser) | Home Assistant, MQTT, Zigbee2MQTT |
-| **Wired + Zigbee via Zigbee2MQTT** | The same controller + Zigbee coordinator + MQTT broker + Zigbee2MQTT on a computer (Orange Pi, Raspberry Pi, NAS or Docker) | Home Assistant |
-| **Wireless with Hub mode** | The same controller + a Zigbee gateway with compatible firmware (see Hub mode below) connected to the controller's built-in MQTT broker | Separate Zigbee2MQTT server, Home Assistant |
+| Scenario | `zb_mode` | What you need | What is optional |
+|---|---|---|---|
+| **Wired only** | Not relevant | NUCLEO-F767ZI + adapter board + power supply + Ethernet cable (only for setup and control from a browser) | Home Assistant, MQTT, Zigbee2MQTT |
+| **Wired + Zigbee via Zigbee2MQTT** | `1` (toggle On) | The same controller + Zigbee coordinator + MQTT broker + Zigbee2MQTT on a computer (Orange Pi, Raspberry Pi, NAS or Docker) | Home Assistant |
+| **Wireless with Hub mode** | `0` (toggle Off) | The same controller + a Zigbee gateway with compatible firmware (see Hub mode above) connected to the controller's built-in MQTT broker | Separate Zigbee2MQTT server, Home Assistant |
 
 You can start with the wired-only setup and add Zigbee or Home Assistant later: the controller does not need to be reflashed.
 
@@ -171,6 +211,20 @@ You will also need a **power supply** suitable for your adapter board and relays
 7. [<img src="icons/18.png" width="100">](https://aliexpress.ru/wholesale?SearchText=%D0%9A%D0%B0%D0%B1%D0%B5%D0%BB%D1%8C+Dupont+Line+%D0%B4%D0%BB%D1%8F+Arduino&g=y&page=1) **Dupont/jumper wires** — for quick prototyping and sensor connections.
 
 > 💡 AliExpress links are given for convenience and may be regional. You can buy the same standard parts from any electronics supplier; for international orders use your local store or a global marketplace and search by the part name.
+
+### Which Zigbee coordinator to buy
+
+The required coordinator depends on the controller's Zigbee mode (`zb_mode`; see [Switching the Zigbee mode](#switching-the-zigbee-mode)). Most coordinators work in only one role: either a Hub-mode gateway or a Zigbee2MQTT adapter. Some models support both roles, but they usually cost a little more and may have weaker Zigbee device support than a full Zigbee2MQTT server and its converter library — some devices, device modes or MQTT messages may be unsupported or processed incorrectly (the author's SLZB-06p7U in Hub mode is an example). Check support for your devices before buying.
+
+| Your scenario | `zb_mode` | Coordinator and equipment |
+|---|---|---|
+| **Wired only** | Not relevant | No Zigbee coordinator is needed: NUCLEO-F767ZI + adapter board + power supply. |
+| **Greenhouse, garage, country house or another autonomous wireless/combined setup without Zigbee2MQTT and Home Assistant** | `0` — Hub (toggle Off) | A Zigbee gateway with compatible SLZB-OS firmware for Hub mode (currently verified: SLZB-06p7U). It connects directly to the controller's built-in MQTT broker. A single-board computer is not needed. |
+| **Full smart home: wired + wireless, Zigbee2MQTT, Home Assistant, dashboards and integrations** | `1` — Zigbee2MQTT (toggle On) | A Zigbee coordinator supported by Zigbee2MQTT as an adapter (USB stick or Ethernet/Wi-Fi/serial adapter) + a single-board computer or server (Orange Pi 3, Raspberry Pi, NAS or Docker host) running Zigbee2MQTT and an MQTT broker; Home Assistant is optional and can run on the same machine. |
+
+> 💡 **Example.** If you only plan to automate a greenhouse, there is no point buying a single-board computer for Zigbee2MQTT, Home Assistant and an MQTT broker: a Hub-mode gateway plus the STM32 controller is enough (`zb_mode = 0`). If you want to automate a whole house and combine wired and wireless devices, choose Zigbee2MQTT mode (`zb_mode = 1`) and budget for an adapter coordinator plus a single-board computer with Zigbee2MQTT, an MQTT broker and Home Assistant.
+
+The same controller firmware supports both modes, and `zb_mode` can be changed at any time without reflashing. However, the coordinator hardware must match the selected mode. If you switch a coordinator from Hub to Zigbee2MQTT adapter mode or back (for example, a dual-mode model), re-pair all Zigbee devices even if they still show as connected.
 
 ## Adapter boards and Gerber files
 
@@ -620,6 +674,7 @@ This project uses semantic versioning. The version number follows the MAJOR.MINO
 | 3.4.2 | 19-11-2026 | Fixed: memory leaks (malformed EC key in TLS, stuck MQTT close) and the condition pool staying frozen after 48 expressions; Zigbee buttons and switches no longer fire several slots at once (full payload names are stored, one slot owns each payload, switches use the same matcher; relearn remotes that had duplicate words). Hardening: HTTP 411 for chunked bodies without Content-Length, startup checks for mutexes, queues, tasks and DTCM. Settings: help hidden by default in Coordinates & Astronomy, "Home Assistant" merged into "HA Discovery". |
 | 3.4.3 | 03-12-2026 | Empty PWM frequency (0) now means "no frequency" (output stays inactive, also after reboot); added "Reset pin" to the encoder/PWM modals; setting a pin to NONE now clears Encoder B and frequency; Zigbee remotes with separate on/off buttons keep both buttons. PWM pins saved with frequency 0 stay inactive until a frequency is set. |
 | 3.5.0 | 10-12-2026 | Added a "Download HA dashboard" button to the HA Discovery block in Settings: it builds a ready Home Assistant dashboard (switches, PWM, DS18B20/DHT22, security, button tiles titled from each button's info) in the browser from the current configuration, with no HACS and no manual entity lists. |
+| 3.5.1 | 19-12-2026 | Fixed Hub-mode Zigbee MQTT subscriptions (narrow per-slot filters, resubscription on slot changes), Power On State timing, dropped-log diagnostics, and Zigbee learn/USB memory leaks. Updated link indicators and both READMEs (flashing/HA guides, mode and coordinator choice, re-pairing after mode changes). |
 
 </details>
 

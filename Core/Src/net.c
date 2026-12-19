@@ -2280,6 +2280,156 @@ static const uint8_t s_backoff_tbl[] = {5, 10, 15, 30, 45, 60};
 static uint32_t s_mqtt_last_rx_ms = 0;      /* момент последнего ЛЮБОГО входящего байта от брокера */
 static uint32_t s_mqtt_watchdog_kills = 0;  /* сколько раз RX-watchdog форсировал реконнект */
 
+/* ======================================================================
+ * Hub-режим (SLZB-OS): подписки на топики слотов.
+ * Раньше помимо них подписывались на {rxzbtop}/# - это тянуло любые retained
+ * сторонних издателей под тем же префиксом (см. комментарий в MG_EV_MQTT_OPEN).
+ * Теперь подписки по слотам - единственный источник. Чтобы новый/изменённый
+ * слот (обучение, зонд, правка в UI) начал получать данные без реконнекта,
+ * zb_hub_sub_poll() раз в секунду сверяет сигнатуру конфигурации слотов и при
+ * её изменении повторяет подписки (повтор того же фильтра у брокера безвреден).
+ * Известное ограничение: подписки удалённых/переименованных слотов остаются
+ * до ближайшего реконнекта (это узкие топики конкретного устройства).
+ * ====================================================================== */
+#define ZBS_EF00  (1u << 8)   /* data/<ieee>/<ep>/EF00/#            */
+#define ZBS_SENS  (1u << 9)   /* data/<ieee>/<ep>/{0402,0405,0406}/# */
+#define ZBS_TRIG  (1u << 10)  /* trigger/<ieee> (на IEEE, не на EP) */
+/* младшие 6 бит = ZBEE_CL_* (0006/0008/0300/0102/0201/0101) */
+
+static uint32_t s_zb_sub_sig;
+
+static uint16_t s_zb_sub_cnt;   /* число отправленных фильтров в текущем проходе */
+
+static void zb_hub_sub1(struct mg_connection *c, const char *topic) {
+  struct mg_mqtt_opts o;
+  memset(&o, 0, sizeof(o));
+  o.topic = mg_str(topic);
+  o.qos = s_qos;
+  mg_mqtt_sub(c, &o);
+  s_zb_sub_cnt++;
+}
+
+/* Какие подписки нужны слоту. Роль 0 (UNKNOWN: legacy/ещё не определена)
+ * подписываем на всё нужное для определения роли: ZBEE_ROLE_SENSOR/MFR
+ * выставляются только по первому пришедшему сообщению, без подписки роль так
+ * и не определилась бы. Роль не хранится в трафике между ребутами. */
+static uint16_t zb_slot_kinds(int i) {
+  uint8_t role  = ZigbeeConf[i].zbee_role;
+  uint8_t flags = ZigbeeConf[i].cluster_flags;
+  int unk   = (role == ZBEE_ROLE_UNKNOWN);
+  int multi = (ZigbeeConf[i].ep_onoff > 0);
+  uint16_t k = 0;
+  if (role == ZBEE_ROLE_MFR || unk || multi) k |= ZBS_EF00;
+  if (role == ZBEE_ROLE_SENSOR || unk)       k |= ZBS_SENS;
+  if (role == ZBEE_ROLE_TRIGGER || role == ZBEE_ROLE_SWITCH || unk) k |= ZBS_TRIG;
+  /* multi-EP слот: из стандартных кластеров только яркость на своём EP */
+  k |= multi ? (uint16_t)(flags & ZBEE_CL_DIMMER) : (uint16_t)(flags & 0x3Fu);
+  return k;
+}
+
+static void zb_hub_subscribe_slot(struct mg_connection *c, int i) {
+  char t[96];
+  const char *zb = get_rxzbtop();
+  const char *ieee = ZigbeeConf[i].zbee_ieee;
+  int ep = ZigbeeConf[i].zbee_endpoint;
+  uint16_t want = zb_slot_kinds(i);
+
+  /* Дедупликация: не повторять то, что уже подписал более ранний слот
+     того же IEEE (trigger - на уровне IEEE, остальное - на уровне EP). */
+  for (int j = 0; j < i && want; j++) {
+    if (ZigbeeConf[j].zbee_ieee[0] == '\0') continue;
+    if (strncmp(ZigbeeConf[j].zbee_ieee, ieee, 16) != 0) continue;
+    uint16_t kj = zb_slot_kinds(j);
+    want &= (uint16_t) ~(kj & ZBS_TRIG);
+    if (ZigbeeConf[j].zbee_endpoint == ep) want &= (uint16_t) ~kj;
+  }
+  if (!want) return;
+
+  if (want & ZBS_EF00) {
+    snprintf(t, sizeof(t), "%s/data/%.16s/%d/EF00/#", zb, ieee, ep);
+    zb_hub_sub1(c, t);
+  }
+
+  /* КРИТИЧНО: использовать фиксированные ZBEE_ATTR_*, а не zbee_attribute!
+     После зонда cluster_flags установлен, но zbee_attribute может быть 0
+     (по умолчанию) - тогда подписка уйдёт не на тот атрибут. */
+  static const struct { uint8_t flag; const char *cl; uint16_t attr; } k_cl[] = {
+    { ZBEE_CL_ONOFF,  "0006", ZBEE_ATTR_ONOFF  },
+    { ZBEE_CL_DIMMER, "0008", ZBEE_ATTR_DIMMER },
+    { ZBEE_CL_COLOR,  "0300", ZBEE_ATTR_COLOR  },
+    { ZBEE_CL_COVER,  "0102", ZBEE_ATTR_COVER  },
+    { ZBEE_CL_THERMO, "0201", ZBEE_ATTR_THERMO },
+    { ZBEE_CL_LOCK,   "0101", ZBEE_ATTR_LOCK   },
+  };
+  for (size_t k = 0; k < sizeof(k_cl) / sizeof(k_cl[0]); k++) {
+    if (!(want & k_cl[k].flag)) continue;
+    snprintf(t, sizeof(t), "%s/data/%.16s/%d/%s/%04X", zb, ieee, ep, k_cl[k].cl, k_cl[k].attr);
+    zb_hub_sub1(c, t);
+  }
+
+  if (want & ZBS_SENS) {
+    static const uint16_t k_sens[] = { ZBEE_CLUSTER_TEMP, ZBEE_CLUSTER_HUMIDITY, ZBEE_CLUSTER_OCCUPANCY };
+    for (size_t k = 0; k < sizeof(k_sens) / sizeof(k_sens[0]); k++) {
+      snprintf(t, sizeof(t), "%s/data/%.16s/%d/%04X/#", zb, ieee, ep, k_sens[k]);
+      zb_hub_sub1(c, t);
+    }
+  }
+
+  if (want & ZBS_TRIG) {
+    snprintf(t, sizeof(t), "%s/trigger/%.16s", zb, ieee);
+    zb_hub_sub1(c, t);
+  }
+}
+
+static void zb_hub_subscribe_all(struct mg_connection *c) {
+  int slots = 0;
+  s_zb_sub_cnt = 0;
+  for (int i = 0; i < NUMZBEE; i++) {
+    if (ZigbeeConf[i].zbee_ieee[0] == '\0') continue;
+    zb_hub_subscribe_slot(c, i);
+    slots++;
+  }
+  /* Единственная строка лога о подписках: построчные "SUBSCRIBED to"
+     забивали 4-КБ буфер логгера (запись с нулевым ожиданием), из-за чего
+     терялись и они сами, и итоговая строка. */
+  LOG_Z2M("zb hub: subscribed %u filters for %d slots\r\n", (unsigned) s_zb_sub_cnt, slots);
+}
+
+/* Сигнатура полей слотов и префикса, от которых зависят подписки */
+static uint32_t zb_hub_slots_sig(void) {
+  uint32_t h = 2166136261u;
+#define ZB_FNV(b) (h = (h ^ (uint32_t)(uint8_t)(b)) * 16777619u)
+  for (const char *p = get_rxzbtop(); *p; p++) ZB_FNV(*p);
+  for (int i = 0; i < NUMZBEE; i++) {
+    if (ZigbeeConf[i].zbee_ieee[0] == '\0') continue;
+    ZB_FNV(i);
+    for (int k = 0; k < 16 && ZigbeeConf[i].zbee_ieee[k]; k++) ZB_FNV(ZigbeeConf[i].zbee_ieee[k]);
+    ZB_FNV(ZigbeeConf[i].zbee_endpoint);
+    ZB_FNV(ZigbeeConf[i].cluster_flags);
+    ZB_FNV(ZigbeeConf[i].zbee_role);
+    ZB_FNV(ZigbeeConf[i].ep_onoff);
+    ZB_FNV(ZigbeeConf[i].ep_onoff >> 8);
+  }
+#undef ZB_FNV
+  return h;
+}
+
+/* Вызывать из основного цикла (WebServerTask) рядом с ha_discovery_poll() */
+void zb_hub_sub_poll(void) {
+  static uint32_t s_t;
+  uint32_t now = HAL_GetTick();
+  if ((uint32_t)(now - s_t) < 1000u) return;
+  s_t = now;
+  struct mg_connection *c = s_conn;
+  if (z2m_enabled() || c == NULL || c->is_closing || c->is_draining ||
+      c->is_connecting || !mqtt_connected_reported) return;
+  uint32_t sig = zb_hub_slots_sig();
+  if (sig == s_zb_sub_sig) return;
+  LOG_Z2M("zb hub: slot config changed, resubscribing\r\n");
+  zb_hub_subscribe_all(c);
+  s_zb_sub_sig = sig;   /* после отправки: при обрыве OPEN пересоберёт всё заново */
+}
+
 static void fn_mqtt(struct mg_connection *c, int ev, void *ev_data, void *fn_data) {
   if (ev == MG_EV_OPEN) {
     MG_INFO(("%lu CREATED", c->id));
@@ -2324,23 +2474,30 @@ static void fn_mqtt(struct mg_connection *c, int ev, void *ev_data, void *fn_dat
     mg_mqtt_sub(c, &sub_opts);
     MG_INFO(("%lu SUBSCRIBED to %.*s", c->id, (int) subt.len, subt.buf));
 
-    /* Subscribe to wildcard topic as well to catch Swarm/switch/... */
-    char subt_wildcard[64];
-    snprintf(subt_wildcard, sizeof(subt_wildcard), "%s/#", s_sub_topic);
-    sub_opts.topic = mg_str(subt_wildcard);
-    mg_mqtt_sub(c, &sub_opts);
-    MG_INFO(("%lu SUBSCRIBED to %s", c->id, subt_wildcard));
+    /* Subscribe to wildcard topic as well to catch Swarm/switch/...
+       Не подписываемся, если rxmqttop пуст (получился бы фильтр "/#") или
+       совпадает с rxzbtop: mqtt_message_handler отдаёт весь трафик под
+       префиксом rxzbtop в Zigbee-ветку и команды rxmqttop там всё равно не
+       выполняются, а wildcard тянул бы чужие retained-пакеты (OOM). */
+    int zb_prefix_same = (strcmp(get_rxzbtop(), s_sub_topic) == 0);
+    if (s_sub_topic[0] != '\0' && !zb_prefix_same) {
+      char subt_wildcard[64];
+      snprintf(subt_wildcard, sizeof(subt_wildcard), "%s/#", s_sub_topic);
+      sub_opts.topic = mg_str(subt_wildcard);
+      mg_mqtt_sub(c, &sub_opts);
+      MG_INFO(("%lu SUBSCRIBED to %s", c->id, subt_wildcard));
+    } else if (zb_prefix_same) {
+      LOG_Z2M("WARN: rxzbtop == rxmqttop ('%s'): wildcard rxmqttop/# skipped; "
+              "команды rxmqttop недоступны, задайте разные префиксы\r\n", s_sub_topic);
+    }
 
-    /* Подписка на zigbee2mqtt data если rxzbtop отличается от rxmqttop */
-    const char *zbtop = get_rxzbtop();
+    /* Zigbee: в Z2M-режиме - подписки адаптера; в Hub-режиме - узкие подписки
+       по слотам (ниже, zb_hub_subscribe_all). Wildcard {rxzbtop}/# убран:
+       под ним брокер присылал ВСЁ, включая большие retained-пакеты сторонних
+       издателей (Zigbee2MQTT bridge/devices), и Mongoose упирался в OOM
+       (mg_iobuf_resize) с бесконечным циклом переподключений. */
     if (z2m_enabled()) {
       z2m_subscribe(c, s_qos);
-    } else if (strcmp(zbtop, s_sub_topic) != 0) {
-      char zb_wildcard[64];
-      snprintf(zb_wildcard, sizeof(zb_wildcard), "%s/#", zbtop);
-      sub_opts.topic = mg_str(zb_wildcard);
-      mg_mqtt_sub(c, &sub_opts);
-      LOG_Z2M("MQTT SUBSCRIBED to '%s' (zigbee2mqtt data)\r\n", zb_wildcard);
     }
     struct mg_mqtt_opts pub_opts;
     memset(&pub_opts, 0, sizeof(pub_opts));
@@ -2370,159 +2527,11 @@ static void fn_mqtt(struct mg_connection *c, int ev, void *ev_data, void *fn_dat
       ha_discovery_request();
     }
 
-    /* КРИТИЧНО: использовать фиксированные ZBEE_ATTR_*, а не zbee_attribute!
-       После зонда cluster_flags установлен, но zbee_attribute может быть 0
-       (по умолчанию) — тогда подписка уйдёт не на тот атрибут. */
-    for (int i = 0; i < (z2m_enabled() ? 0 : NUMZBEE); i++) {
-      if (ZigbeeConf[i].zbee_ieee[0] != '\0') {
-        /* multi-EP слоты — подписка на конкретный EP */
-        if (ZigbeeConf[i].ep_onoff > 0) {
-          char zbee_sub_topic[96];
-          snprintf(zbee_sub_topic, sizeof(zbee_sub_topic),
-                   "%s/data/%.16s/%d/EF00/%04X",
-                   get_rxzbtop(),
-                   ZigbeeConf[i].zbee_ieee,
-                   ZigbeeConf[i].zbee_endpoint,
-                   ZigbeeConf[i].ep);
-          struct mg_mqtt_opts zbee_sub;
-          memset(&zbee_sub, 0, sizeof(zbee_sub));
-          zbee_sub.topic = mg_str(zbee_sub_topic);
-          zbee_sub.qos = s_qos;
-          mg_mqtt_sub(c, &zbee_sub);
-          printf("[MQTT] SUBSCRIBED to '%s' (zigbee id %d ep=%d)\r\n",
-                 zbee_sub_topic, ZbeeIdFromIdx(i), ZigbeeConf[i].ep);
-
-          /* Также подписываемся на кластер 8 (Dimmer) для этого EP */
-          if (ZigbeeConf[i].cluster_flags & ZBEE_CL_DIMMER) {
-            snprintf(zbee_sub_topic, sizeof(zbee_sub_topic),
-                     "%s/data/%.16s/%d/0008/%04X",
-                     get_rxzbtop(),
-                     ZigbeeConf[i].zbee_ieee,
-                     ZigbeeConf[i].zbee_endpoint,
-                     ZBEE_ATTR_DIMMER);
-            memset(&zbee_sub, 0, sizeof(zbee_sub));
-            zbee_sub.topic = mg_str(zbee_sub_topic);
-            zbee_sub.qos = s_qos;
-            mg_mqtt_sub(c, &zbee_sub);
-            printf("[MQTT] SUBSCRIBED to '%s' (zigbee id %d dimmer)\r\n",
-                   zbee_sub_topic, ZbeeIdFromIdx(i));
-          }
-
-          continue;
-        }
-
-        uint8_t flags = ZigbeeConf[i].cluster_flags;
-        if (flags & ZBEE_CL_ONOFF) {
-          char zbee_sub_topic[80];
-          snprintf(zbee_sub_topic, sizeof(zbee_sub_topic),
-                   "%s/data/%.16s/%d/0006/%04X",
-                   get_rxzbtop(),
-                   ZigbeeConf[i].zbee_ieee,
-                   ZigbeeConf[i].zbee_endpoint,
-                   ZBEE_ATTR_ONOFF);
-          struct mg_mqtt_opts zbee_sub;
-          memset(&zbee_sub, 0, sizeof(zbee_sub));
-          zbee_sub.topic = mg_str(zbee_sub_topic);
-          zbee_sub.qos = s_qos;
-          mg_mqtt_sub(c, &zbee_sub);
-          printf("[MQTT] SUBSCRIBED to '%s' (zigbee id %d)\r\n", zbee_sub_topic, ZbeeIdFromIdx(i));
-        }
-        if (flags & ZBEE_CL_DIMMER) {
-          char zbee_sub_topic[80];
-          snprintf(zbee_sub_topic, sizeof(zbee_sub_topic),
-                   "%s/data/%.16s/%d/0008/%04X",
-                   get_rxzbtop(),
-                   ZigbeeConf[i].zbee_ieee,
-                   ZigbeeConf[i].zbee_endpoint,
-                   ZBEE_ATTR_DIMMER);
-          struct mg_mqtt_opts zbee_sub;
-          memset(&zbee_sub, 0, sizeof(zbee_sub));
-          zbee_sub.topic = mg_str(zbee_sub_topic);
-          zbee_sub.qos = s_qos;
-          mg_mqtt_sub(c, &zbee_sub);
-          printf("[MQTT] SUBSCRIBED to '%s' (zigbee id %d)\r\n", zbee_sub_topic, ZbeeIdFromIdx(i));
-        }
-        if (flags & ZBEE_CL_COLOR) {
-          char zbee_sub_topic[80];
-          snprintf(zbee_sub_topic, sizeof(zbee_sub_topic),
-                   "%s/data/%.16s/%d/0300/%04X",
-                   get_rxzbtop(),
-                   ZigbeeConf[i].zbee_ieee,
-                   ZigbeeConf[i].zbee_endpoint,
-                   ZBEE_ATTR_COLOR);
-          struct mg_mqtt_opts zbee_sub;
-          memset(&zbee_sub, 0, sizeof(zbee_sub));
-          zbee_sub.topic = mg_str(zbee_sub_topic);
-          zbee_sub.qos = s_qos;
-          mg_mqtt_sub(c, &zbee_sub);
-          printf("[MQTT] SUBSCRIBED to '%s' (zigbee id %d)\r\n", zbee_sub_topic, ZbeeIdFromIdx(i));
-        }
-        if (flags & ZBEE_CL_COVER) {
-          char zbee_sub_topic[80];
-          snprintf(zbee_sub_topic, sizeof(zbee_sub_topic),
-                   "%s/data/%.16s/%d/0102/%04X",
-                   get_rxzbtop(),
-                   ZigbeeConf[i].zbee_ieee,
-                   ZigbeeConf[i].zbee_endpoint,
-                   ZBEE_ATTR_COVER);
-          struct mg_mqtt_opts zbee_sub;
-          memset(&zbee_sub, 0, sizeof(zbee_sub));
-          zbee_sub.topic = mg_str(zbee_sub_topic);
-          zbee_sub.qos = s_qos;
-          mg_mqtt_sub(c, &zbee_sub);
-          printf("[MQTT] SUBSCRIBED to '%s' (zigbee id %d)\r\n", zbee_sub_topic, ZbeeIdFromIdx(i));
-        }
-        if (flags & ZBEE_CL_THERMO) {
-          char zbee_sub_topic[80];
-          snprintf(zbee_sub_topic, sizeof(zbee_sub_topic),
-                   "%s/data/%.16s/%d/0201/%04X",
-                   get_rxzbtop(),
-                   ZigbeeConf[i].zbee_ieee,
-                   ZigbeeConf[i].zbee_endpoint,
-                   ZBEE_ATTR_THERMO);
-          struct mg_mqtt_opts zbee_sub;
-          memset(&zbee_sub, 0, sizeof(zbee_sub));
-          zbee_sub.topic = mg_str(zbee_sub_topic);
-          zbee_sub.qos = s_qos;
-          mg_mqtt_sub(c, &zbee_sub);
-          printf("[MQTT] SUBSCRIBED to '%s' (zigbee id %d)\r\n", zbee_sub_topic, ZbeeIdFromIdx(i));
-        }
-        if (flags & ZBEE_CL_LOCK) {
-          char zbee_sub_topic[80];
-          snprintf(zbee_sub_topic, sizeof(zbee_sub_topic),
-                   "%s/data/%.16s/%d/0101/%04X",
-                   get_rxzbtop(),
-                   ZigbeeConf[i].zbee_ieee,
-                   ZigbeeConf[i].zbee_endpoint,
-                   ZBEE_ATTR_LOCK);
-          struct mg_mqtt_opts zbee_sub;
-          memset(&zbee_sub, 0, sizeof(zbee_sub));
-          zbee_sub.topic = mg_str(zbee_sub_topic);
-          zbee_sub.qos = s_qos;
-          mg_mqtt_sub(c, &zbee_sub);
-          printf("[MQTT] SUBSCRIBED to '%s' (zigbee id %d)\r\n", zbee_sub_topic, ZbeeIdFromIdx(i));
-        }
-
-        /* Подписка на trigger топик если это кнопка (TRIGGER role) */
-        {
-          int is_trigger = (ZigbeeConf[i].zbee_role == ZBEE_ROLE_TRIGGER);
-          // printf("[SYSTEM][BOOT] zbee[%d] ieee='%s' is_trigger=%d\r\n",
-          //        i, ZigbeeConf[i].zbee_ieee, is_trigger);
-          if (is_trigger) {
-            char zbee_sub_topic[80];
-            snprintf(zbee_sub_topic, sizeof(zbee_sub_topic),
-                     "%s/trigger/%.16s",
-                     get_rxzbtop(),
-                     ZigbeeConf[i].zbee_ieee);
-            struct mg_mqtt_opts zbee_sub;
-            memset(&zbee_sub, 0, sizeof(zbee_sub));
-            zbee_sub.topic = mg_str(zbee_sub_topic);
-            zbee_sub.qos = s_qos;
-            mg_mqtt_sub(c, &zbee_sub);
-            printf("[MQTT] SUBSCRIBED to '%s' (zigbee id %d TRIGGER)\r\n", zbee_sub_topic, ZbeeIdFromIdx(i));
-          }
-        }
-      }
+    /* Hub-режим: подписки только на топики слотов (см. zb_hub_subscribe_all).
+       Широкий {rxzbtop}/# не используется. */
+    if (!z2m_enabled()) {
+      zb_hub_subscribe_all(c);
+      s_zb_sub_sig = zb_hub_slots_sig();
     }
   } else if (ev == MG_EV_MQTT_MSG) {
     s_mqtt_last_rx_ms = (uint32_t) mg_millis(); /* любой PUBLISH от брокера = брокер жив */

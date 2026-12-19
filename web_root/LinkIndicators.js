@@ -1,4 +1,4 @@
-// Индикаторы связи HA / Z2M / CD для шапки. Данные: commonData.lk из /api/state/common
+// Индикаторы связи HA / Z2M / CD для шапки (Z2M скрыт, когда режим Zigbee2MQTT выключен). Данные: commonData.lk из /api/state/common
 // lk.c - код диагностики Z2M (z2m_diag_t), lk.h - состояние HA, lk.g - шлюз в режиме Hub
 // Если на светлой теме подсветка слишком слабая или слишком сильная, меняются два числа в GLOW_CSS: 0.10 (фон) и 0.28 (ореол)
 import { html, useState, useEffect, useContext, useRef } from './bundle.js';
@@ -6,6 +6,12 @@ import { StateContext } from './context.js';
 import { lastPollActivity } from './pollQueue.js';
 
 const STALE_MS = 15000;
+
+/* Режим Zigbee2MQTT выключен (Hub/SLZB-OS): индикатор Z2M скрываем - серый цвет
+ * не отличал бы «выключено» от «нет данных». Запоминаем последнее известное
+ * значение на уровне модуля, чтобы при stale / пока нет lk индикатор не
+ * «мигал» (null = ещё не знаем, показываем все три). */
+let lastZ2mOff = null;
 
 const TXT = {
   ru: {
@@ -29,7 +35,7 @@ const TXT = {
     whyStopped: 'Zigbee2MQTT сообщает: мост остановлен',
     whyCdNoZ2m: 'нет связи с Zigbee2MQTT',
     whyCdWait: 'ожидание данных от Zigbee2MQTT',
-    whyCdHub: 'координатор не подключён к встроенному MQTT-брокеру',
+    whyCdHub: 'шлюз/координатор не подключён к MQTT-брокеру',
     whyCdHubNone: 'состояние координатора не определено',
     aria: 'Состояние связи',
   },
@@ -54,7 +60,7 @@ const TXT = {
     whyStopped: 'Zigbee2MQTT reports: bridge stopped',
     whyCdNoZ2m: 'no connection to Zigbee2MQTT',
     whyCdWait: 'waiting for data from Zigbee2MQTT',
-    whyCdHub: 'coordinator is not connected to the built-in MQTT broker',
+    whyCdHub: 'gateway/coordinator is not connected to the MQTT broker',
     whyCdHubNone: 'coordinator state is not determined',
     aria: 'Link status',
   },
@@ -144,8 +150,11 @@ export const LinkIndicators = ({ tooltips = true, offline = false }) => {
   const t = TXT[common && common.lang === 'en' ? 'en' : 'ru'];
   const last = lastPollActivity('common');
   const stale = offline || (!document.hidden && last > 0 && Date.now() - last > STALE_MS);
-  const model = buildModel(common ? common.lk : null, stale, t);
-  const items = ['HA', 'Z2M', 'CD'].map((k) => ({ k, m: model[k], tip: tipText(t, k, model[k]) }));
+  const lkNow = common ? common.lk : null;
+  if (!stale && lkNow) lastZ2mOff = (lkNow.c === 0);
+  const model = buildModel(lkNow, stale, t);
+  const keys = lastZ2mOff === true ? ['HA', 'CD'] : ['HA', 'Z2M', 'CD'];
+  const items = keys.map((k) => ({ k, m: model[k], tip: tipText(t, k, model[k]) }));
   const ariaAll = items.map((i) => i.tip.replace(/\n/g, ', ')).join('; ');
 
   /* Попап позиционируется от вьюпорта (fixed), а не от контейнера полосок:

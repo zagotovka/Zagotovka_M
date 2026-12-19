@@ -2077,6 +2077,7 @@ void StartWebServerTask(void *argument)
     /* Встроенный MQTT-брокер: keepalive-таймауты клиентов (сама проверяет флаг) */
     mqtt_server_poll();
     ha_discovery_poll(s_conn);
+    zb_hub_sub_poll();   /* Hub: новые/изменённые слоты -> подписки без реконнекта */
     /* Watchdog SLZB-06p7U: автовосстановление связи с шлюзом (сама проверяет,
        что брокер запущен и host задан) */
     slzb_watchdog_poll(mgr);
@@ -4104,6 +4105,7 @@ static void heap_diagnostic(void)
     static unsigned last_free = 0;
     static unsigned last_min_ever = 0;
     static uint32_t last_malloc_fail = 0;
+    static uint32_t last_log_drops = 0;
     static uint32_t last_mqtt_tx_peak = 0;
     static uint32_t last_mqtt_rx_peak = 0;
     static uint32_t last_output_peak = 0;
@@ -4123,6 +4125,7 @@ static void heap_diagnostic(void)
     unsigned current_free = (unsigned)xPortGetFreeHeapSize();
     unsigned current_min  = (unsigned)xPortGetMinimumEverFreeHeapSize();
     uint32_t current_malloc_fail = malloc_fail_count;
+    uint32_t current_log_drops = logger_get_drop_count();
 
     HeapStats_t stats;
     vPortGetHeapStats(&stats);
@@ -4130,6 +4133,7 @@ static void heap_diagnostic(void)
     /* Печатаем только если показатели изменились */
     if (current_free != last_free || current_min != last_min_ever ||
         current_malloc_fail != last_malloc_fail ||
+        current_log_drops != last_log_drops ||
         mqtt_tx_peak != last_mqtt_tx_peak ||
         mqtt_rx_peak != last_mqtt_rx_peak ||
         output_peak != last_output_peak ||
@@ -4166,6 +4170,7 @@ static void heap_diagnostic(void)
         }
 
         printf("Malloc fail count:  %lu\r\n", current_malloc_fail);
+        printf("Log lines dropped:  %lu\r\n", (unsigned long)current_log_drops);
 
         size_t dtcm_used  = dtcm_alloc_get_used();
         size_t dtcm_total = dtcm_alloc_get_total();
@@ -4213,6 +4218,7 @@ static void heap_diagnostic(void)
         last_free = current_free;
         last_min_ever = current_min;
         last_malloc_fail = current_malloc_fail;
+        last_log_drops = current_log_drops;
         last_mqtt_tx_peak = mqtt_tx_peak;
         last_mqtt_rx_peak = mqtt_rx_peak;
         last_output_peak = output_peak;
@@ -4344,6 +4350,8 @@ void StartDgnTask(void *argument)
 			printf("Min ever: %lu\r\n",
 			(uint32_t) xPortGetMinimumEverFreeHeapSize());
 			printf("Malloc fail count: %lu\r\n", malloc_fail_count);
+			printf("Log lines dropped: %lu\r\n",
+			(unsigned long) logger_get_drop_count());
 
 			{
 				size_t dtcm_used  = dtcm_alloc_get_used();

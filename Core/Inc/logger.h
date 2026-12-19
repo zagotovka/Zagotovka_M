@@ -56,6 +56,7 @@ extern volatile uint32_t g_log_filter_mask;
 void logger_init(void);
 void logger_set_mask(uint32_t mask);
 uint32_t logger_get_mask(void);
+uint32_t logger_get_drop_count(void);
 void logger_save_mask(void);
 void logger_send(LogCategory_t cat, const char *fmt, ...);
 const char* logger_get_category_name(LogCategory_t cat);

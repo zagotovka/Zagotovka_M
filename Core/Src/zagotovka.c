@@ -7371,10 +7371,22 @@ static void zbee_learn_observe_trigger(const char *payload) {
 }
 
 /* Отписаться от учебных топиков. Нужны только на время сессии:
- * штатная работа устройства обеспечивается подписками, которые net.c
- * восстанавливает при каждом MG_EV_MQTT_OPEN по cluster_flags/role,
- * а глобальный wildcard {rxzbtop}/# подписан всегда и доставляет
- * все data/trigger топики и между коннектами. */
+ * штатная работа устройства обеспечивается подписками по слотам, которые
+ * net.c (zb_hub_subscribe_all) восстанавливает при каждом MG_EV_MQTT_OPEN и
+ * при изменении конфигурации слотов (zb_hub_sub_poll). Глобального wildcard
+ * {rxzbtop}/# больше нет, поэтому постоянный trigger/<ieee> кнопки/выключателя
+ * здесь отписывать нельзя. */
+static bool zbee_ieee_has_trigger_slot(const char *ieee) {
+    for (int i = 0; i < NUMZBEE; i++) {
+        if (ZigbeeConf[i].zbee_ieee[0] == '\0') continue;
+        if (strncasecmp(ZigbeeConf[i].zbee_ieee, ieee, 16) != 0) continue;
+        if (ZigbeeConf[i].zbee_role == ZBEE_ROLE_TRIGGER ||
+            ZigbeeConf[i].zbee_role == ZBEE_ROLE_SWITCH  ||
+            ZigbeeConf[i].zbee_role == ZBEE_ROLE_UNKNOWN) return true; /* UNKNOWN подписан на trigger в net.c */
+    }
+    return false;
+}
+
 static void zbee_learn_unsub(void) {
     extern struct mg_connection * volatile s_conn;
     extern int s_qos;
@@ -7389,11 +7401,13 @@ static void zbee_learn_unsub(void) {
     opts.qos = s_qos;
     mg_mqtt_unsub(s_conn, &opts);
 
-    memset(&opts, 0, sizeof(opts));
-    snprintf(subt, sizeof(subt), "%s/trigger/%s", get_rxzbtop(), s_zbee_learn.ieee);
-    opts.topic = mg_str(subt);
-    opts.qos = s_qos;
-    mg_mqtt_unsub(s_conn, &opts);
+    if (!zbee_ieee_has_trigger_slot(s_zbee_learn.ieee)) {
+        memset(&opts, 0, sizeof(opts));
+        snprintf(subt, sizeof(subt), "%s/trigger/%s", get_rxzbtop(), s_zbee_learn.ieee);
+        opts.topic = mg_str(subt);
+        opts.qos = s_qos;
+        mg_mqtt_unsub(s_conn, &opts);
+    }
 }
 
 static void zbee_learn_finish(uint8_t reason) {

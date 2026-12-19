@@ -46,6 +46,7 @@ void web_init(struct mg_mgr *mgr);
 /*********************************** From Zagotovka ****************************************************/
 void setup_mqtt(struct mg_mgr *mgr, struct mg_tcpip_if *mif);
 void timer_fn_mqtt(void *arg);
+void zb_hub_sub_poll(void);   /* Hub-режим: пересверка подписок слотов (раз в 1 с) */
 void fn(struct mg_connection *c, int ev, void *ev_data, void *fn_data);
 
 void clean_pem_data(const char *input, char *output, size_t output_size);

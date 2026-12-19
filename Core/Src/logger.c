@@ -16,6 +16,10 @@ void SetSettingsConfig(void);
 MessageBufferHandle_t xMessageBuffer = NULL;
 volatile uint32_t g_log_filter_mask = LOG_MASK_ALL;
 
+/* Счётчик строк, отброшенных из-за переполнения xMessageBuffer (send с
+ * нулевым таймаутом). Показывает потери до UART, невидимые в tio. */
+static volatile uint32_t s_log_drops = 0;
+
 /* ---- Кольцевой буфер для веб-просмотра логов ---------------------------- */
 static char              *s_log_ring      = NULL;   /* pvPortMalloc(LOG_RING_SIZE) */
 static volatile uint32_t  s_log_write_pos = 0;      /* монотонный курсор записи */
@@ -92,6 +96,10 @@ uint32_t logger_get_mask(void) {
     return g_log_filter_mask;
 }
 
+uint32_t logger_get_drop_count(void) {
+    return s_log_drops;
+}
+
 void logger_save_mask(void) {
     SetSettings.log_filter_mask = g_log_filter_mask;
     SetSettingsConfig();
@@ -133,7 +141,9 @@ void logger_send(LogCategory_t cat, const char *fmt, ...) {
              * из-за чего читатель (StartLoggerTask) видит "задвоенные" или
              * оборванные строки. Блокировка короткая (block time = 0). */
             taskENTER_CRITICAL();
-            xMessageBufferSend(xMessageBuffer, buf, total_len, 0);
+            if (xMessageBufferSend(xMessageBuffer, buf, total_len, 0) == 0) {
+                s_log_drops++;
+            }
             taskEXIT_CRITICAL();
         } else {
             // Before scheduler: print directly to UART
@@ -267,7 +277,9 @@ int __io_putchar(int ch) {
                 /* См. комментарий в logger_send(): несколько задач-писателей,
                  * xMessageBuffer требует критической секции вокруг send. */
                 taskENTER_CRITICAL();
-                xMessageBufferSend(xMessageBuffer, send_buf, send_len + 2, 0);
+                if (xMessageBufferSend(xMessageBuffer, send_buf, send_len + 2, 0) == 0) {
+                    s_log_drops++;
+                }
                 taskEXIT_CRITICAL();
             } else {
                 // Before scheduler: print directly to UART
